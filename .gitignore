@@ -1,0 +1,7 @@
+out/
+assets/*.fwr
+*.apk
+*.idsig
+*.p12
+*.jks
+*.pass
