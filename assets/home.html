@@ -1,0 +1,130 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"><title>Voltra Home</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--bg:#0c1018;--panel:#171e2b;--line:#283141;--ink:#f4f7fb;--sub:#a6b3c9;--green:#7af2c1;--tint:#193b36;--sky:#a9bbff;--bad:#ff9c94;--deep:#0c241d;--bar:#101620}
+.light{color-scheme:light;--bg:#f3f6fa;--bar:white;--panel:white;--line:#dae2ed;--ink:#162539;--sub:#52627a;--green:#08745a;--tint:#dbf7ec;--sky:#475cc6;--deep:white;--bad:#b83732}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 Arial,'Noto Sans Arabic',sans-serif}
+button,input,select{font:inherit;color:inherit;border:0}button{background:none;cursor:pointer;padding:0;transition:transform .14s,background .2s}button:active{transform:scale(.96)}button:disabled{opacity:.5;cursor:default}
+h1,h2,p,h3{margin:0}h1{font-size:24px;line-height:1.55}h2{font-size:17px}p,small,.muted{color:var(--sub);font-size:13px}small{display:block}bdi,.num{font-family:Arial,sans-serif;font-variant-numeric:tabular-nums;direction:ltr;display:inline-block}
+#app{max-width:640px;margin:auto;padding:18px 19px 108px}
+header,.flex,.row,.line,.nav,.ic,.btn,.tabs,.kv,.brand,.tag,.head,.dots{display:flex;align-items:center}
+.flex,header,.line,.kv,.head{justify-content:space-between;gap:10px}
+header{height:44px;margin-bottom:19px}.brand{direction:ltr;font:bold 23px Arial;letter-spacing:-1px;gap:7px}.brand svg{width:32px;height:32px}.brand span{font-weight:400;color:var(--sub);font-size:16px;letter-spacing:-.5px}
+svg{display:block;flex-shrink:0}.ic{justify-content:center;width:44px;height:44px;border-radius:16px;background:var(--panel);border:1px solid var(--line);flex-shrink:0}.mint{background:var(--green);color:var(--deep);border-color:transparent}.tone{color:var(--green);background:var(--tint);border:0}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:640px;background:var(--bar);border-top:1px solid var(--line);padding:9px 10px 12px;z-index:5}
+.nav button{flex:1;display:grid;justify-items:center;gap:4px;color:var(--sub);font-size:12px;font-weight:bold}.nav button.on{color:var(--green)}.nav i{padding:5px 16px;border-radius:15px}.nav .on i{background:var(--tint)}
+.box,.row,.tile,.hero{border-radius:23px;background:var(--panel);border:1px solid var(--line);padding:17px;margin:12px 0}
+.row{width:100%;gap:13px;text-align:start;padding:15px;min-height:80px}.row>div{flex:1;min-width:0}.row b, .tile b,h1{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row>svg{color:var(--sub)}.row .ic{border:0;background:var(--tint);color:var(--green)}.row.blue .ic{background:#8398ff20;color:var(--sky)}.row.red .ic{color:var(--bad);background:#ff88771c}
+.hero{background:radial-gradient(ellipse at 10% 10%,#23605a,transparent 75%),linear-gradient(120deg,#102e31,#14232f);color:white;border-color:#27504c;position:relative;overflow:hidden;padding:20px}
+.hero small,.hero p{color:#bfdbd6}.welcome{background:radial-gradient(ellipse at 42% 35%,#26736d 0,transparent 60%),linear-gradient(145deg,#133441,#10232c);text-align:center;padding:10px 14px 20px}.device{width:100%;max-height:160px;margin:auto}.welcome h1{font-size:23px}.welcome small{margin-top:3px}.head{margin:20px 0 10px}
+.link{color:var(--green);font-size:14px;min-height:42px;font-weight:bold}.center{text-align:center;width:100%}.btn{gap:8px;justify-content:center;font-weight:bold;padding:12px;border-radius:16px;min-height:50px;width:100%;background:var(--green);color:var(--deep);margin-top:14px}.btn.alt{background:var(--panel);border:1px solid var(--line);color:var(--ink)}.btn.red{background:#ff8e801a;color:var(--bad)}
+.tag{background:var(--tint);color:var(--green);font-size:12px;font-weight:bold;border-radius:30px;padding:4px 10px;gap:6px;white-space:nowrap}.tag:before{content:'';width:7px;height:7px;background:currentColor;border-radius:50%}.off{color:var(--bad);background:#ff8e801a}
+.big{font:bold 42px/1.18 Arial;letter-spacing:-1.6px;margin:3px 0 12px}.big em{font:normal 18px Arial;color:#aed9ca;letter-spacing:0}.hero .line{border-top:1px solid #ffffff26;padding-top:13px}.hero .line bdi{font-size:16px;font-weight:bold}.hero .line>div{flex:1}.hero .line>div+div{border-right:1px solid #ffffff27;padding-right:12px}
+.ring{width:82px;height:82px;position:relative;flex-shrink:0;direction:ltr}.ring>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:bold 21px Arial}.ring small{font:11px Arial;margin-top:3px}.ring svg{transform:rotate(-90deg)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tile{margin:0;padding:14px;min-width:0;text-align:right;position:relative}.tile.live{background:linear-gradient(150deg,var(--tint),var(--panel) 82%);border-color:#52dca14d}.tile .ic{border:0;background:var(--line);color:var(--sub);width:39px;height:39px;border-radius:13px}.live .ic{background:#70edbe20;color:var(--green)}
+.switch{width:48px;height:44px;display:grid;align-content:center}.switch i{display:block;width:46px;background:#525e71;border-radius:20px;padding:4px;direction:ltr}.switch i:before{content:'';display:block;background:white;width:19px;height:19px;border-radius:50%}.live .switch i{background:var(--green)}.live .switch i:before{transform:translateX(19px);background:var(--deep)}.tile b{margin:8px 0 3px}.tile small{font-size:12px}.tile .flex{gap:4px}.tile .num{font-size:14px;color:var(--sub)}.live .num{color:var(--green)}.tile .info{text-align:start;width:100%;display:block}.grid .btn{margin:0;font-size:14px}
+.kv{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}.kv:last-child{border:0;padding-bottom:0}.kv:first-child{padding-top:0}.kv span{color:var(--sub)}.kv b{overflow-wrap:anywhere}
+input,select{width:100%;padding:13px;background:var(--bg);border-radius:14px;border:1px solid var(--line);margin:6px 0 10px;outline:none;font-size:16px}input:focus{border-color:var(--green)}label{font-size:13px;color:var(--sub)}
+.steps{padding:0 22px 0 0;font-size:14px}.steps li{padding:5px 2px}.steps li::marker{color:var(--green);font-weight:bold}
+#msg{margin:10px 0;color:var(--green);background:var(--tint);border-radius:15px;padding:12px 14px;white-space:pre-wrap;font-size:14px;overflow-wrap:anywhere}#msg:empty{display:none}#msg.error{color:var(--bad);background:#fb846d17}
+#toast{position:fixed;bottom:100px;right:5%;left:5%;background:var(--ink);color:var(--bg);z-index:12;border-radius:18px;padding:13px;text-align:center;box-shadow:0 6px 24px #0004;pointer-events:none}#toast:empty{display:none}
+#sheet{position:fixed;inset:0;background:#03091299;z-index:10;display:flex;align-items:flex-end;justify-content:center}#sheet:empty{display:none}article{width:100%;max-width:640px;background:var(--bar);padding:16px 20px 26px;border-radius:28px 28px 0 0;max-height:88vh;overflow:auto}article:before{content:'';width:42px;height:4px;background:var(--line);display:block;margin:0 auto 16px;border-radius:6px}
+.row small,.flex span,.hero bdi,.tile .num{overflow-wrap:anywhere}.hero bdi{max-width:100%}.hero .line>div{min-width:0}.hero .line{align-items:flex-start}.tile .flex{flex-wrap:wrap}.tile .info .flex{min-height:23px}.bar{background:var(--line);border-radius:10px;height:7px;margin:8px 0 14px;overflow:hidden}.bar div{background:var(--green);height:100%;border-radius:10px}.chart{width:100%;height:115px;margin:8px 0}.demo{color:var(--sky);border:1px solid #9dacf553;padding:7px 12px;border-radius:14px;font-size:13px;margin-bottom:14px}
+#busy{position:fixed;inset:0;z-index:30;background:#0002;display:none}#busy:before{content:'';position:absolute;top:0;height:3px;background:var(--green);width:32%;animation:slide 1s alternate infinite linear}
+@keyframes slide{from{left:0}to{left:68%}}@media(max-width:360px){#app{padding:12px 12px 100px}.tile{padding:11px}.grid{gap:9px}.hero{padding:15px}.big{font-size:36px}.row{gap:9px;padding:12px}.nav i{padding:5px 12px}.hero .line bdi{font-size:14px}}
+</style>
+<body><main id="app"></main><div id="sheet"></div><div id="toast" role="status"></div><div id="busy"></div>
+<script>
+const $=id=>document.getElementById(id),esc=v=>String(v==null?'':v).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';'),bi=v=>'<bdi>'+esc(v)+'</bdi>';
+const paths={
+ home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',plus:'M12 5v14M5 12h14',back:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',x:'M6 6l12 12M6 18 18 6',chart:'M4 20V10m8 10V4m8 16v-7',settings:'M4 7h3m4 0h9M4 17h9m4 0h3M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',plug:'M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0ZM12 19v3',wifi:'M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16q4-4 8 0M12 20h.1',chip:'M5 5h14v14H5zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9Z',power:'M12 2v9m-5-6a9 9 0 1 0 10 0',tv:'M3 4h18v13H3zM8 21h8',game:'M7 6h10q4 0 5 11-1 4-6-1H8q-5 5-6 1Q3 6 7 6ZM6 11h4m-2-2v4m8-2h.1m2-2h.1',lamp:'M9 18h6m-5 3h4M9 15C1 6 8 3 12 3s11 3 3 12Z',router:'M3 14h18v6H3zM6 17h.1m3 0h.1M6 6q6-5 12 0M9 9q3-3 6 0M12 12h.1',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',moon:'M20 15A9 9 0 1 1 9 4q-3 12 11 11Z',trash:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',refresh:'M20 9a8 8 0 1 0 0 6M20 4v5h-5',phone:'M6 2h12v20H6zM11 19h2'};
+const icon=(k,s=22)=>'<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="'+paths[k]+'"/></svg>';
+function strip(){
+return '<svg class="device" viewBox="0 0 340 160"><defs><linearGradient id="top" x2="0.3" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#cedde1"/></linearGradient><linearGradient id="side" x2="0" y2="1"><stop stop-color="#8dabb7"/><stop offset="1" stop-color="#557888"/></linearGradient><radialGradient id="hole"><stop stop-color="#fafafa"/><stop offset=".8" stop-color="#dae4e7"/><stop offset="1" stop-color="#899ba6"/></radialGradient></defs><g fill="none" stroke="#7efbd4" opacity=".15"><ellipse cx="166" cy="84" rx="145" ry="59"/><ellipse cx="166" cy="84" rx="173" ry="76"/></g><path d="M293 57Q322 44 348 46" stroke="#88a4ac" stroke-width="11" fill="none"/><path d="M293 54Q322 41 348 43" stroke="#dae9ea" stroke-width="5" fill="none"/><g transform="translate(24 82) skewY(-13) skewX(20) scale(.96 .77)"><rect x="3" y="24" width="272" height="74" rx="23" fill="#02191d" opacity=".5"/><rect y="17" width="272" height="74" rx="19" fill="url(#side)"/><rect y="8" width="272" height="74" rx="18" fill="#90acb8"/><rect width="272" height="74" rx="18" fill="url(#top)" stroke="white"/>'+[34,90,146,202].map(x=>'<g transform="translate('+x+' 32)"><circle r="23" fill="url(#hole)" stroke="#f9ffff" stroke-width="2"/><circle cx="9" r="3.5" fill="#394d5b"/><circle cx="-9" r="3.5" fill="#394d5b"/><path d="M-3-20h6M-3 20h6" stroke="#7a8a93" stroke-width="4"/><rect x="-10" y="26" width="20" height="8" rx="4" fill="#607d82"/><rect x="-8" y="27" width="16" height="5" rx="3" fill="#43f1b2"/></g>').join('')+'<circle cx="249" cy="36" r="14" fill="#233c46"/><path d="M249 27v8m-5-4a8 8 0 1 0 10 0" stroke="#74ffd6" stroke-width="2.5" fill="none"/></g></svg>'}
+let list=[],ip='',ver='',d=null,online=false,demo=false,page='home',hist=[],light=false,busy=false,timer,custom={},setupInfo='',last=0;
+const send=(a,v={})=>{if(!busy&&window.Voltra)Voltra.send(JSON.stringify({a,...v}))};
+function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
+function msg(t,error=false){error=error||/لم يتم|تعذّر|انقطع|غير صحيح/.test(t);let m=$('msg');if(!m)return;m.textContent=t;m.className=error?'error':'';if(t)window.scrollTo(0,0)}
+function lock(b){busy=b;$('busy').style.display=b?'block':'none'}
+function init(data){list=data.devices;light=data.light;custom=data.labels;document.body.classList.toggle('light',light);ip='';d=null;hist=[];demo=false;online=false;go('home')}
+function showDevice(addr,v,data,tab){demo=false;ip=addr;ver=v;hist=[];d=data;page=tab==='energy'?'energy':'dash';sample(data);window.scrollTo(0,0)}
+function sample(data){d=data;online=true;last=Date.now();if(Number.isFinite(d.power_mw)){hist.push({x:last,y:d.power_mw/1000});if(hist.length>120)hist.shift()}if(['dash','energy'].includes(page))paint()}
+function offline(){online=false;if(['dash','energy','settings'].includes(page))paint();$('sheet').innerHTML=''}
+function sim(){demo=online=true;ip='';ver='2.1.2';d={name:'غرفة المعيشة',power_mw:186400,voltage_dv:2286,current_ma:820,meter_wh:42670,hardware_ready:true,channels:['الشاشة','بلايستيشن','الإضاءة','الراوتر'].map((name,i)=>({name,on:i!=2,power_mw:[72100,104500,0,9800][i],temp_dc:[325,342,275,305][i],current_ma:[320,457,0,43][i],meter_wh:[15280,17820,1850,7720][i]}))};last=Date.now();hist=[42,48,47,45,76,79,76,80,79,141,149,135,140,157,159,182,186.4].map((y,i)=>({x:last-(16-i)*6000,y}));go('dash')}
+function exit(){closeSheet();if(demo){demo=false;d=null;ip='';hist=[];go('home')}else send('home')}
+function go(p){closeSheet();page=p;paint();window.scrollTo(0,0)}
+function back(){if(busy)return;if($('sheet').innerHTML)return closeSheet();if(page==='home')send('quit');else if(['settings','energy'].includes(page))go(d?'dash':'home');else if(page==='firm')go('settings');else if(page==='ip')go(list.length?'add':'home');else exit()}
+const row=(k,t,s,a,c='')=>'<button class="row '+c+'" onclick="'+a+'"><span class="ic">'+icon(k)+'</span><div><b>'+esc(t)+'</b><small>'+s+'</small></div>'+icon('left',17)+'</button>';
+const btn=(s,a,c='')=>'<button class="btn '+c+'" onclick="'+a+'">'+s+'</button>';
+const link=(s,a)=>'<button class="link" onclick="'+a+'">'+s+'</button>';
+const val=(o,k,f,u)=>bi(Number.isFinite(o[k])?(o[k]/f).toFixed(u==='A'||u==='kWh'?3:1).replace(/\.?0+$/,'')+' '+u:'—');
+const kv=(a,b)=>'<div class="kv"><span>'+a+'</span><b>'+b+'</b></div>';
+const ico=(k,a,t,c='')=>'<button aria-label="'+t+'" class="ic '+c+'" onclick="'+a+'">'+icon(k)+'</button>';
+function theme(){light=!light;document.body.classList.toggle('light',light);send('theme',{light});paint()}
+function nav(){return '<nav class="nav">'+[['home','home','مشتركاتي'],['dash','plug','التحكم'],['energy','chart','الطاقة'],['settings','settings','الإعدادات']].map(([p,k,t])=>'<button class="'+(page===p?'on':'')+'" onclick="jump(\''+p+'\')"><i>'+icon(k)+'</i>'+t+'</button>').join('')+'</nav>'}
+function jump(p){if(page===p)return;if(p==='home')exit();else if(!d&&p!=='settings'){if(list.length===1)send('open',{ip:list[0].ip,tab:p});else{go('home');toast(list.length?'اختر مشتركًا من القائمة':'أضف مشتركًا أو جرّب وضع المعاينة')}}else go(p)}
+function paint(){
+ const addButton=page==='home'&&list.length>0;
+ let main=['home','dash','energy','settings'].includes(page);
+ let body='<header>'+(main?'<div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#7af2c1"/><path fill="#0e2824" d="M18 4 6 18h8l-1 10 13-15h-9Z"/></svg>Voltra <span>Home</span></div>':ico('back','back()','رجوع'))+(main?ico(addButton?'plus':light?'moon':'sun',addButton?"go('add')":'theme()',addButton?'إضافة':'المظهر',addButton?'mint':''):'<small>MTTL-W01</small>')+'</header>';
+ if(demo)body+='<div class="flex demo">معاينة ببيانات تجريبية<button onclick="exit()">إنهاء ×</button></div>';
+ body+='<div id="msg" role="status"></div>';
+ if(page==='home'&&list.length){
+  body+='<div class="flex"><h1>مشتركاتي</h1><span class="tag">'+list.length+' محفوظ</span></div>'+list.map((x,i)=>'<div class="box"><div class="flex"><span class="ic tone">'+icon('plug')+'</span><h2 style="flex:1;overflow-wrap:anywhere">'+esc(x.name)+'</h2>'+ico('trash','forget('+i+')','نسيان')+'</div><small>'+bi(x.ip)+'</small>'+btn('فتح لوحة التحكم','openAt('+i+')')+'</div>').join('')+'<div class="center">'+link('جرّب لوحة التحكم بدون جهاز','sim()')+'</div>';
+ }else if(page==='home'||page==='add'){
+  body+='<section class="hero welcome">'+strip()+'<h1>أضف مشتركك</h1><small>اختار حالة المشترك عشان نبدأ الإعداد</small></section>'+
+  row('wifi','متصل بشبكة المنزل','إضافة سريعة باستخدام عنوان IP',"go('ip')")+
+  row('router','ربط المشترك بالواي فاي','النسخة المستقلة مثبّتة بالفعل',"go('setup')",'blue')+
+  row('chip','على نظام المصنع','تثبيت النسخة المستقلة 2.1.2',"go('factory')",'blue')+
+  '<div class="center">'+link('جرّب لوحة التحكم بدون جهاز','sim()')+'</div>';
+ }else if(page==='dash')body+=dashboard();
+ else if(page==='energy')body+=energy();
+ else if(page==='settings'){
+  body+='<h1>الإعدادات</h1>'+row(light?'moon':'sun',light?'الوضع الداكن':'الوضع الفاتح','تغيير مظهر التطبيق','theme()');
+  if(d)body+='<div class="box">'+kv('المشترك',esc(d.name))+kv('العنوان',demo?'تجريبي':bi(ip))+kv('الفيرموير',bi(ver))+'</div>'+row('clock','الجداول والحماية','فتح لوحة المشترك الأصلية بالإنجليزية',"deviceAction('advanced')")+row('chip','إدارة الفيرموير','التحديث أو استعادة نظام المصنع',"deviceAction('firm')",'blue');
+  body+='<p>التحكم محلي وغير مشفّر. استخدم شبكة موثوقة فقط.</p><small class="center">Voltra Home · 1.1.0</small>';
+ }else body+=wizard();
+ $('app').innerHTML=body+(main?nav():'');
+}
+function deviceAction(a){if(demo)return toast('الميزة متاحة مع مشترك حقيقي فقط');if(!online)return toast('تحقق من الاتصال أولًا');if(a==='firm')go(a);else send(a)}
+function openAt(i){send('open',{ip:list[i].ip})}
+function forget(i){send('forget',{ip:list[i].ip})}
+function meta(i){let m=demo?null:custom[ip+'_'+i];return m||{name:d.channels[i].name||'مخرج '+(i+1),icon:demo?['tv','game','lamp','router'][i]:'plug'}}
+function status(){return online?'<span class="tag">متصل</span>':'<span class="tag off">غير متصل</span>'}
+function dashboard(){
+ let count=d.channels.filter(c=>c.on===true).length,ready=d.hardware_ready&&online;
+ let ring='<div class="ring"><svg viewBox="0 0 80 80">'+[0,1,2,3].map(i=>'<circle cx="40" cy="40" r="34" fill="none" stroke="'+(i<count?'#7af2c1':'#ffffff25')+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="45.4 214" transform="rotate('+(i*90+6.5)+' 40 40)"/>').join('')+'</svg><div>'+count+' / 4<small>تعمل</small></div></div>';
+ return '<div class="flex"><h1>'+esc(d.name)+'</h1>'+status()+'</div>'+(!online?'<p>آخر قراءة محفوظة • جارٍ إعادة الاتصال</p>':'')+
+ '<section class="hero"><div class="flex"><div><small>القدرة الحالية</small><div class="big num">'+(d.power_mw==null?'—':(d.power_mw/1000).toFixed(1))+' <em>W</em></div></div>'+ring+'</div><div class="line">'+[['الجهد','voltage_dv',10,'V'],['التيار','current_ma',1000,'A'],['الاستهلاك','meter_wh',1000,'kWh']].map(([n,k,f,u])=>'<div><small>'+n+'</small>'+val(d,k,f,u)+'</div>').join('')+'</div></section>'+
+ '<div class="head"><h2>المخارج</h2><small>اضغط على الاسم للتفاصيل</small></div><div class="grid">'+d.channels.map((c,i)=>'<section class="tile '+(c.on?'live':'')+'"><div class="flex"><span class="ic">'+icon(meta(i).icon)+'</span><button class="switch" role="switch" aria-label="مخرج '+(i+1)+'" aria-checked="'+!!c.on+'" onclick="toggle('+i+','+!c.on+')" '+(!ready||c.on==null?'disabled':'')+'><i></i></button></div><button class="info" onclick="details('+i+')"><b>'+esc(meta(i).name)+'</b><div class="flex"><small>'+(c.on==null?'غير معروف':c.on?'يعمل':'متوقف')+'</small><span class="num">'+val(c,'power_mw',1000,'W')+'</span></div></button></section>').join('')+(ready?btn(icon('power',17)+' تشغيل الكل','toggle(4,true)','alt')+btn(icon('power',17)+' فصل الكل','toggle(4,false)','red'):'')+'</div>';
+}
+function toggle(i,on){
+ if(!demo)return send('relay',{i,on});
+ d.channels.forEach((c,j)=>{if(i===4||i===j){c.on=on;c.power_mw=on?[72100,104500,8300,9800][j]:0;c.current_ma=on?[320,457,36,43][j]:0}});
+ for(let k of ['power_mw','current_ma'])d[k]=d.channels.reduce((a,c)=>a+c[k],0);sample(d)
+}
+function closeSheet(){$('sheet').innerHTML=''}
+function details(i){
+ let c=d.channels[i],m=meta(i);
+ $('sheet').innerHTML='<article><div class="flex"><h2>مخرج '+(i+1)+'</h2>'+ico('x','closeSheet()','إغلاق')+'</div><div class="box">'+kv('القدرة',val(c,'power_mw',1000,'W'))+kv('الاستهلاك',val(c,'meter_wh',1000,'kWh'))+kv('التيار',val(c,'current_ma',1000,'A'))+kv('الحرارة',val(c,'temp_dc',10,'°C'))+'</div>'+(demo?'<p>تخصيص الاسم والأيقونة متاح مع جهازك.</p>':'<label>الاسم على هذا الهاتف<input id="label" maxlength="32" value="'+esc(m.name)+'"></label><label>الأيقونة<select id="glyph">'+Object.entries({plug:'قابس',tv:'شاشة',game:'ألعاب',router:'راوتر',lamp:'إضاءة',phone:'شاحن'}).map(([k,t])=>'<option value="'+k+'" '+(k===m.icon?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+btn('حفظ','save('+i+')'))+'</article>'
+}
+function save(i){let name=$('label').value.trim(),icon=$('glyph').value;if(!name)return toast('أدخل الاسم');custom[ip+'_'+i]={name,icon};send('label',{name,icon,i});closeSheet();paint()}
+function energy(){
+ let peak=Math.max(0,...hist.map(p=>p.y)),max=Math.max(1,peak),start=hist.length?hist[0].x:0;
+ let points=hist.map(p=>((p.x-start)/Math.max(1,last-start)*300).toFixed(2)+','+(94-p.y/max*85).toFixed(2)).join(' ');
+ let chart=hist.length<2?'<p>في انتظار القراءة التالية لرسم المنحنى…</p>':'<svg class="chart" viewBox="0 0 300 100" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#75f9c4" stop-opacity=".37"/><stop offset="1" stop-color="#75f9c4" stop-opacity="0"/></linearGradient></defs><path d="M0 10h300M0 50h300M0 94h300" stroke="#a6c8ce40" stroke-dasharray="3 4"/><polygon points="0,100 '+points+' 300,100" fill="url(#fill)"/><polyline points="'+points+'" fill="none" stroke="#7af2c1" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>';
+ let sum=d.channels.reduce((a,c)=>a+(c.meter_wh||0),0);
+ return '<div class="flex"><h1>الطاقة</h1>'+status()+'</div><section class="hero"><small>القدرة في الجلسة الحالية</small><h1>'+val(d,'power_mw',1000,'W')+'</h1>'+chart+'<div class="flex" dir="ltr"><small>'+Math.round((last-start)/1000)+' s</small><small>الحد الأعلى '+bi(peak.toFixed(1)+' W')+'</small><small>آخر قراءة</small></div></section><div class="box"><div class="flex"><h2>الاستهلاك التراكمي</h2>'+val(d,'meter_wh',1000,'kWh')+'</div><br>'+d.channels.map((c,i)=>'<div class="flex"><span>'+esc(meta(i).name)+'</span>'+val(c,'meter_wh',1000,'kWh')+'</div><div class="bar"><div style="width:'+((c.meter_wh||0)*100/(sum||1))+'%"></div></div>').join('')+'</div><p>المنحنى يعرض آخر 120 قراءة أثناء فتح المشترك. إجمالي الاستهلاك من عدّاد المشترك نفسه.</p>';
+}
+function wizard(){
+ const steps=(t,items,content)=>'<h1>'+t+'</h1><section class="box"><ol class="steps">'+items.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+content+'</section>';
+ if(page==='ip')return steps('الاتصال بالمشترك',['اتصل بنفس شبكة المشترك.','اكتب عنوان المشترك من قائمة الأجهزة في الراوتر.'],'<label>عنوان IP<input id="addr" dir="ltr" inputmode="decimal" placeholder="192.168.1.50"></label>'+btn('تحقّق واتصل',"send('open',{ip:$('addr').value.trim()})"));
+ if(page==='factory')return steps('التثبيت الأول',['تأكد من الموديل MTTL-W01. افصل الأجهزة من المخارج واترك المشترك متصلًا بالكهرباء.','اضغط الزر الرئيسي لمدة 10 ثوانٍ حتى تظهر شبكة '+bi('TONLY_TAP_XXXXXXX')+'.','أدخل آخر 7 حروف وأرقام من اسم الشبكة ووافق على طلب الاتصال.'],'<label>رمز الشبكة<input dir="ltr" id="suffix" autocapitalize="off" autocomplete="off" placeholder="XXXXXXX"></label>'+btn('اتصال لتثبيت 2.1.2',"send('connect',{factory:true,suffix:$('suffix').value.trim()})"))+'<p>لا تفصل الكهرباء أثناء التثبيت. إذا تعذّر فتح منفذ 80 على الهاتف، استخدم بديل الكمبيوتر.</p>'+row('tv','التثبيت بالكمبيوتر','Windows أو macOS',"send('fallback')",'blue');
+ if(page==='fallback')return steps('التثبيت بالكمبيوتر',['احفظ الملف وانقله للكمبيوتر. نزّل أداة OTA قبل تغيير الشبكة.','اتصل من الكمبيوتر بشبكة '+bi('TONLY_TAP_XXXXXXX')+' بكلمة السر '+bi('LGU_XXXXXXX')+' باستخدام نفس رمز الشبكة.','اختر ملف 2.1.2 في الأداة وانتظر ثبات اللمبة. ارجع للتطبيق لربط الشبكة.'],btn('حفظ ملف 2.1.2',"send('export')")+btn('صفحة أداة الكمبيوتر',"send('tool')",'alt'))+btn('ربط المشترك',"go('setup')");
+ if(page==='setup')return steps('ربط المشترك',['انتظر ظهور شبكة '+bi('MTTL-W01-SETUP')+'.','وافق على طلب Android للاتصال ثم راجع الإصدار.'],btn('الاتصال والتحقق من الإصدار',"send('connect',{suffix:''})"))+'<p>لو المشترك متصل بالراوتر، أضفه بعنوانه. الضغط المطوّل على زر النسخة المستقلة قد يصفّر عدادات الطاقة.</p>';
+ if(page==='credentials')return '<h1>شبكة المنزل</h1><div class="box"><p>'+esc(setupInfo)+'</p><h2>Wi-Fi 2.4 GHz · WPA2</h2><label>اسم الشبكة<input id="ssid" autocomplete="off" dir="auto"></label><label>كلمة السر<input id="pass" type="password" autocomplete="off" dir="ltr"></label><p>شبكة الإعداد مفتوحة. استخدم مكانًا موثوقًا. التطبيق لا يحفظ كلمة السر.</p>'+btn('إرسال بيانات الشبكة',"send('join',{ssid:$('ssid').value,pass:$('pass').value});$('pass').value=''")+'</div>';
+ if(page==='firm')return '<h1>إدارة الفيرموير</h1><div class="box">'+kv('الإصدار المثبّت',bi(ver))+kv('الإصدار المضمّن',bi('2.1.2'))+'<p>احفظ إعداداتك قبل التحديث. الانتقال من 2.0 قد يمسح الإعدادات والعدادات. لا تفصل الكهرباء أثناء الكتابة.</p>'+(ver==='2.1.2'?btn('استعادة نظام المصنع 1.0.66',"send('stock')",'red'):/^2[.](0[.]\d+|1[.][01])$/.test(ver)?btn('تحديث إلى 2.1.2',"send('update')"):'<p>هذا الإصدار غير مدعوم للتحديث.</p>')+'</div>';
+ return ''
+}
+if(!window.Voltra)init({devices:[],labels:{},light:false});
+</script></body></html>

@@ -1,4 +1,4 @@
-# Voltra Home 1.0
+# Voltra Home 1.1
 Personal Arabic Android 10+ client for LG U+ MTTL-W01. Java, Android SDK 35, no accounts or external service. This is an independent project on new-project. Keep firmware and local control on a trusted Wi-Fi network. No authentication or encryption is provided by the device HTTP interface.
 
 ## Getting started
@@ -15,3 +15,8 @@ Tests exercise the wire protocol with loopback peers and an ephemeral HTTP port,
 - [Standalone firmware, API, license and notices](https://github.com/af950833/mttl_w01_standalone)
 - [Stock image](https://github.com/af950833/mttl_w01/tree/main/work/firmware/1.0.66)
 - [OTA reference protocol and desktop tools](https://github.com/ttaengz/mttl-w01-matterbridge/tree/main/tools)
+
+## 1.1 interface
+The embedded Arabic interface runs locally in an isolated Android WebView with network loading disabled. A separate device view without the JavaScript bridge opens the original advanced dashboard. The preview uses simulated readings and does not issue relay commands. Outlet names and icons are local to this phone. The chart shows up to 120 samples while a device is open. Cumulative counters come from the strip. The package and signing identity are unchanged from 1.0.
+
+For interface smoke tests, install Playwright and Chromium, set CHROME to the executable path and run python tests/ui.py from this folder. The test supplies a mock bridge. Android permissions, Wi-Fi connections, relay control and flashing still require physical validation.

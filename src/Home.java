@@ -21,73 +21,113 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static com.ayman.voltrahome.Wire.*;
 
 public class Home extends Activity {
- final int bg=0xff0a1420,card=0xff142537,ink=0xfff3f8ff,mute=0xffa9bed0,mint=0xff67e6bd,rose=0xffffa791;
+ 
  final Handler ui=new Handler(Looper.getMainLooper());
  final ExecutorService pool=Executors.newSingleThreadExecutor();
  ConnectivityManager cm; SharedPreferences prefs;
- LinearLayout root; ScrollView scroll; TextView notice; WebView web;
+ FrameLayout container; WebView surface,web;
  volatile Network direct; ConnectivityManager.NetworkCallback callback;
  boolean busy,active; int screen; String selected="",ver="",permissionSuffix;
  static final String SETUP="192.168.4.1";
- int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
+ int epoch;boolean polling;
+ JSONObject latest;String startTab="dash";
  public void onCreate(Bundle b){
-  super.onCreate(b); cm=getSystemService(ConnectivityManager.class);
-  prefs=getSharedPreferences("home",0);selected=prefs.getString("last","");
-  scroll=new ScrollView(this);scroll.setBackgroundColor(bg);scroll.setFillViewport(true);
-  scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-  scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
-  root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(18),dp(18),dp(32));
-  scroll.addView(root);setContentView(scroll);home();
+  super.onCreate(b);cm=getSystemService(ConnectivityManager.class);prefs=getSharedPreferences("home",0);
+  container=new FrameLayout(this);container.setBackgroundColor(0xff0c1018);
+  container.setOnApplyWindowInsetsListener((v,i)->{
+   v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();
+  });
+  setContentView(container);surface=new WebView(this);surface.setBackgroundColor(0xff0c1018);container.addView(surface);
+  WebSettings s=surface.getSettings();s.setJavaScriptEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setBlockNetworkLoads(true);
+  surface.setWebViewClient(new WebViewClient(){
+   public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
+   public void onPageFinished(WebView w,String url){home();}
+  });
+  surface.addJavascriptInterface(new Bridge(),"Voltra");
+  try{surface.loadDataWithBaseURL("https://voltra.invalid/",new String(read(getAssets().open("home.html"),500000),UTF_8),"text/html","UTF-8",null);}
+  catch(Exception e){Toast.makeText(this,"تعذّر فتح الواجهة",Toast.LENGTH_LONG).show();finish();}
  }
- GradientDrawable shape(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));return g;}
- void add(LinearLayout box,View v,int gap){
-  boolean row=box.getOrientation()==0;
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(row?0:-1,-2,row?1:0);
-  if(row&&box.getChildCount()>0)p.setMarginStart(dp(9));p.topMargin=dp(gap);box.addView(v,p);
+ void js(String code){if(!isDestroyed())surface.evaluateJavascript(code,null);}
+ String q(String s){return JSONObject.quote(s);}
+ void say(String text){js("msg("+q(text)+")");}
+ void home(){
+  release();screen=0;epoch++;selected="";latest=null;
+  try{
+   JSONArray devices=new JSONArray();JSONObject labels=new JSONObject();
+   for(String key:new TreeSet<>(prefs.getAll().keySet())){
+    if(key.startsWith("mac")){
+     String ip=key.substring(3);devices.put(new JSONObject().put("ip",ip).put("name",prefs.getString("name"+ip,"MTTL-W01")));
+    }else if(key.startsWith("label"))labels.put(key.substring(5),new JSONObject(prefs.getString(key,"{}")));
+   }
+   js("init("+new JSONObject().put("devices",devices).put("labels",labels).put("light",prefs.getBoolean("light",false))+")");
+  }catch(Exception e){say("تعذر تحميل الأجهزة");}
  }
- LinearLayout group(LinearLayout parent,boolean row,int color){
-  LinearLayout l=new LinearLayout(this);l.setOrientation(row?0:1);
-  if(color!=0){l.setBackground(shape(color,21));l.setPadding(dp(15),dp(10),dp(15),dp(15));}
-  add(parent,l,row?0:12);return l;
+ public final class Bridge{
+  @JavascriptInterface public void send(String json){
+   ui.post(()->{if(busy||isDestroyed()||screen==5)return;
+    try{handle(new JSONObject(json));}catch(Exception failure){say("راجع البيانات وحاول مرة أخرى");}
+   });
+  }
  }
- LinearLayout panel(){return group(root,false,card);}
- TextView label(LinearLayout l,String s,int size,int c){
-  TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(c);
-  t.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-  t.setTypeface(Typeface.create("sans-serif",size>=19?1:0));t.setLineSpacing(dp(2),1);add(l,t,5);return t;
+ void handle(JSONObject request)throws Exception{
+  String ip=request.optString("ip"),action=request.getString("a");
+  int i=request.optInt("i",-1);
+  switch(action){
+   case "home":home();return;
+   case "quit":finish();return;
+   case "theme":prefs.edit().putBoolean("light",request.optBoolean("light")).apply();return;
+   case "forget":
+    if(!local(ip))return;
+    confirm("نسيان المشترك؟",ip+" • سيتم حذفه من هذا الهاتف فقط.",()->{
+     SharedPreferences.Editor e=prefs.edit().remove("mac"+ip).remove("name"+ip);
+     for(int j=0;j<4;j++)e.remove("label"+ip+"_"+j);e.apply();home();
+    });return;
+   case "open":
+    if(!local(ip)){say("اكتب عنوان IP محليًا صحيحًا");return;}
+    startTab=request.optString("tab","dash");release();open(ip);return;
+   case "fallback":release();js("go('fallback')");return;
+   case "export":
+    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"comMTTL-W01_2.1.2.fwr"),40);return;
+   case "tool":startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ttaengz/mttl-w01-matterbridge/tree/main/tools")));return;
+   case "connect":
+    String suffix=request.getString("suffix").replaceFirst("^TONLY_TAP_","");
+    if((request.optBoolean("factory")||!suffix.isEmpty())&&!suffix.matches("[A-Za-z0-9]{7}")){say("اكتب آخر 7 حروف وأرقام من اسم الشبكة");return;}
+    connect(suffix);return;
+   case "join":
+    if(direct==null){setup("أعد الاتصال بشبكة الإعداد");return;}
+    join(direct,request.getString("ssid"),request.getString("pass"));return;
+  }
+  if(screen!=1||latest==null||selected.isEmpty())return;
+  switch(action){
+   case "relay":if(i>=0&&i<=4)switchIt(i,request.getBoolean("on"));break;
+   case "label":
+    String name=request.getString("name"),icon=request.getString("icon");
+    if(i>=0&&i<4&&name.length()<=32&&icon.matches("plug|tv|game|router|lamp|phone")){
+     prefs.edit().putString("label"+selected+"_"+i,new JSONObject().put("name",name).put("icon",icon).toString()).apply();
+     js("toast('تم حفظ التخصيص')");
+    }break;
+   case "advanced":advanced();break;
+   case "stock":if(ver.equals(STANDALONE))update(STOCK);break;
+   case "update":if(ver.matches("2[.]0[.][0-9]+|2[.]1[.][01]"))update(STANDALONE);break;
+  }
  }
- TextView action(LinearLayout l,String s,int c,Runnable click){
-  TextView v=label(l,s,15,c==mint||c==rose?bg:ink);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(50));v.setPadding(dp(6),dp(7),dp(6),dp(7));v.setTypeface(Typeface.DEFAULT_BOLD);
-  v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),shape(c,15),null));
-  v.setFocusable(true);v.setOnClickListener(x->{if(!busy)click.run();});return v;
- }
- void button(String s,Runnable click){action(root,s,card,click);}
- EditText input(LinearLayout p,String hint,boolean secret){
-  EditText e=new EditText(this);e.setSingleLine();e.setHint(hint);e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(mute);e.setTextDirection(View.TEXT_DIRECTION_LTR);
-  e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
-  add(p,e,8);return e;
- }
- void page(int id,String title){
-  screen=id;root.removeAllViews();scroll.scrollTo(0,0);
-  LinearLayout brand=group(root,true,0);
-  label(brand,"VOLTRA  /  HOME",14,mint).setTextDirection(View.TEXT_DIRECTION_LTR);
-  label(brand,id==0?"تحكّم محلي":"MTTL-W01",13,mute).setGravity(Gravity.END);
-  label(root,title,28,ink);notice=label(root,"",15,mute);notice.setVisibility(View.GONE);
- }
- void say(String s){notice.setVisibility(View.VISIBLE);notice.setText(s);notice.setTextColor(mint);}
+ void dashboard(JSONObject d){screen=1;latest=d;js("showDevice("+q(selected)+","+q(ver)+","+d+","+q(startTab)+")");schedule();}
+ void render(JSONObject d){latest=d;js("sample("+d+")");}
+ void setup(String m){release();screen=3;js("go('setup')");say(m);}
+ void firmware(){js("ver="+q(ver)+";go('firm')");}
  void confirm(String title,String desc,Runnable ok){
   new AlertDialog.Builder(this).setTitle(title).setMessage(desc).setNegativeButton("إلغاء",null).setPositiveButton("تأكيد",(d,i)->{if(!busy)ok.run();}).show();
  }
  interface Job{Runnable run()throws Exception;}
  void work(String title,Job job){
-  if(busy)return;busy=true;say(title);scroll.smoothScrollTo(0,0);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  if(busy)return;busy=true;js("lock(true)");say(title);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   pool.execute(()->{
    Runnable result;
    try{result=job.run();}catch(Exception e){
     String error=e instanceof SocketTimeoutException?"انتهت مهلة الاتصال":e instanceof ConnectException?"تعذّر الوصول للمشترك":e.getMessage();
-    result=()->{say("لم يتم التأكيد • "+error+"\nراجع شبكة الواي فاي وحالة الجهاز قبل المحاولة مجددًا.");scroll.smoothScrollTo(0,0);};
+    result=()->{say("لم يتم التأكيد • "+error+"\nراجع شبكة الواي فاي وحالة الجهاز قبل المحاولة مجددًا.");};
    }
-   Runnable next=result;ui.post(()->{busy=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(!isDestroyed())next.run();});
+   Runnable next=result;ui.post(()->{busy=false;js("lock(false)");getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(!isDestroyed()){js("msg(\"\")");next.run();}});
   });
  }
  Network wifi()throws IOException{
@@ -132,57 +172,6 @@ public class Home extends Activity {
    return ()->{selected=ip;ver=v;prefs.edit().putString("last",ip).putString("mac"+ip,id).putString("name"+ip,d.optString("name","MTTL-W01")).apply();dashboard(d);};
   });
  }
- void home(){
-  release();page(0,"مشتركاتي");selected=prefs.getString("last","");
-  Set<String> keys=new TreeSet<>(prefs.getAll().keySet());boolean any=false;
-  for(String k:keys)if(k.startsWith("mac")){
-   any=true;String ip=k.substring(3);LinearLayout p=panel();
-   label(p,prefs.getString("name"+ip,"MTTL-W01"),21,ink);label(p,ip+"   •   "+prefs.getString(k,""),13,mute);
-   LinearLayout row=group(p,true,0);action(row,"فتح",mint,()->open(ip));action(row,"نسيان",0xff263d51,()->confirm("نسيان المشترك؟","هيتم مسحه من الموبايل فقط.",()->{prefs.edit().remove(k).remove("name"+ip).remove("last").apply();home();}));
-  }
-  if(!any){
-   LinearLayout p=panel();label(p,"ابدأ من حالة المشترك",20,mint);
-   label(p,"لو لسه على نظام المصنع اختار التثبيت الأول. لو النسخة المستقلة موجودة، اربطه بالراوتر أو أضفه بعنوانه على الشبكة.",16,ink);
-  }
-  LinearLayout q=panel();label(q,"متصل بالراوتر",18,mute);EditText addr=input(q,"192.168.1.50",false);addr.setText(selected);
-  action(q,"إضافة بعنوان IP",mint,()->open(addr.getText().toString().trim()));
-  button("إعداد واي فاي النسخة المستقلة",()->setup(""));
-  button("تثبيت من نظام المصنع",this::factory);
-  label(root,"استخدم شبكة موثوقة فقط. التحكم المحلي غير مشفّر.",13,mute);
-  label(root,"Voltra Home   /   1.0.0      •      Android 10+",12,mute);
- }
- TextView watts,totals,state;TextView[] names=new TextView[4],metrics=new TextView[4],toggles=new TextView[4];
- String value(JSONObject d,String field,int scale,String unit){
-  return d.isNull(field)?"—":String.format(Locale.US,scale==1000?"%.3f %s":"%.1f %s",d.optDouble(field)/scale,unit).replaceAll("0{1,2} "," ").replace(". ",".0 ");
- }
- void dashboard(JSONObject d){
-  page(1,d.optString("name","MTTL-W01"));state=label(root,"",14,mute);
-  LinearLayout hero=panel();hero.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff185449,0xff123239}));((GradientDrawable)hero.getBackground()).setCornerRadius(dp(21));
-  label(hero,"القدرة الحالية",15,mint);watts=label(hero,"",34,ink);totals=label(hero,"",15,ink);
-  LinearLayout r=group(root,true,0);action(r,"تشغيل الكل",card,()->switchIt(4,true));action(r,"فصل الكل",card,()->switchIt(4,false));
-  for(int i=0;i<4;i+=2){
-   LinearLayout row=group(root,true,0);
-   for(int j=i;j<i+2;j++){
-    LinearLayout p=group(row,false,card);names[j]=label(p,"",17,ink);names[j].setMaxLines(2);metrics[j]=label(p,"",14,mute);
-    toggles[j]=action(p,"—",0xff263d51,()->{});
-   }
-  }
-  button("الجداول والمؤقتات والحماية والأسماء",this::advanced);
-  button("إدارة الفيرموير  •  "+ver,this::firmware);button("الرجوع لمشتركاتي",this::home);
-  render(d);schedule();
- }
- void render(JSONObject d){
-  state.setText("متصل   •   "+selected+"   /   "+ver);state.setTextColor(mint);
-  watts.setText(value(d,"power_mw",1000,"W"));totals.setText(value(d,"meter_wh",1000,"kWh")+"   •   "+value(d,"voltage_dv",10,"V")+"   •   "+value(d,"current_ma",1000,"A"));
-  for(int i=0;i<4;i++){
-   JSONObject c=d.optJSONArray("channels").optJSONObject(i);if(c==null)continue;
-   names[i].setText((i+1)+"  "+c.optString("name","مخرج"));metrics[i].setText(value(c,"power_mw",1000,"W")+"\n"+value(c,"meter_wh",1000,"kWh")+"\n"+value(c,"current_ma",1000,"A")+"  "+value(c,"temp_dc",10,"°C"));
-   boolean on=c.optBoolean("on"),known=d.optBoolean("hardware_ready")&&!c.isNull("on");int ch=i;
-   TextView t=toggles[i];t.setText(!known?"غير معروف":on?"شغّال  •  فصل":"متوقف  •  تشغيل");t.setEnabled(known);
-   t.setBackground(shape(on?mint:0xff294157,14));t.setTextColor(on?bg:ink);t.setOnClickListener(v->{if(!busy)switchIt(ch,!on);});
-  }
- }
- int epoch;boolean polling;
  void schedule(){
   int serial=++epoch;
   ui.postDelayed(()->{
@@ -190,7 +179,7 @@ public class Home extends Activity {
    if(!busy&&!polling){
     polling=true;String ip=selected;
     pool.execute(()->{try{Network n=wifi();identify(n,ip);JSONObject d=device(n,ip);ui.post(()->{if(screen==1&&serial==epoch&&!busy)render(d);});}
-     catch(Exception e){ui.post(()->{if(screen==1&&serial==epoch){state.setText("غير متصل • آخر قراءة محفوظة");state.setTextColor(rose);for(TextView t:toggles)t.setEnabled(false);}});}
+     catch(Exception e){ui.post(()->{if(screen==1&&serial==epoch){if(!busy)js("offline()");}});}
      finally{ui.post(()->polling=false);}});
    }
    ui.postDelayed(()->{if(screen==1&&serial==epoch)schedule();},4500);
@@ -198,14 +187,14 @@ public class Home extends Activity {
  }
  void switchIt(int ch,boolean on){
   String ip=selected;
-  confirm(on?"تأكيد التشغيل":"تأكيد فصل الكهرباء",ch==4?"هيتم تغيير حالة كل المخارج. تأكد إن الأجهزة جاهزة.":names[ch].getText().toString(),()->work("في انتظار حالة المشترك…",()->{
+  confirm(on?"تأكيد التشغيل":"تأكيد فصل الكهرباء",ch==4?"هيتم تغيير حالة كل المخارج. تأكد إن الأجهزة جاهزة.":"مخرج "+(ch+1)+" • "+prefs.getString("name"+ip,ip),()->work("في انتظار حالة المشترك…",()->{
    Network n=wifi();identify(n,ip);
    if(!device(n,ip).optBoolean("hardware_ready"))throw new IOException("المخارج غير جاهزة");
    if(!http(n,ip,"control",relay(ch,on),"application/octet-stream").optBoolean("accepted"))throw new IOException("رُفض الأمر");
    for(int k=0;k<8;k++){
     Thread.sleep(500);JSONObject d=device(n,ip);boolean ok=true;
     for(int i=0;i<4;i++)if(i==ch||ch==4)ok&=Boolean.valueOf(on).equals(d.getJSONArray("channels").getJSONObject(i).opt("on"));
-    if(ok)return ()->{render(d);say("تم تحديث الحالة حسب قراءة المشترك");};
+    if(ok)return ()->{render(d);js("toast('تم تأكيد حالة المشترك')");};
    }throw new IOException("تم قبول الطلب ولم تتأكد الحالة");
   }));
  }
@@ -240,29 +229,6 @@ public class Home extends Activity {
   super.onRequestPermissionsResult(code,p,result);
   if(code==7&&permissionSuffix!=null){if(result.length>0&&result[result.length-1]==0)connect(permissionSuffix);else say("اسمح للتطبيق بالاتصال بالأجهزة القريبة من إعدادات الأذونات.");}
  }
- void factory(){
-  release();page(2,"التثبيت الأول");LinearLayout p=panel();
-  label(p,"MTTL-W01   /   2.1.2",20,mint);
-  label(p,"١   افصل الأجهزة المتصلة بالمخارج قبل البدء، وسيب المشترك موصول بالكهرباء.\n\n٢   اضغط زر التشغيل الرئيسي ١٠ ثواني لحد ظهور شبكة TONLY_TAP_ في قائمة الواي فاي.\n\n٣   اكتب الجزء بعد آخر شرطة سفلية بنفس الحروف. التطبيق هيتصل ويطلب تأكيدك قبل الإرسال.",16,ink);
-  EditText suffix=input(p,"TONLY_TAP_XXXXXXX",false);
-  action(p,"الاتصال بالمشترك",mint,()->{
-   String s=suffix.getText().toString().trim().replaceFirst("^TONLY_TAP_","");
-   if(!s.matches("[A-Za-z0-9]{7}")){say("اكتب الحروف والأرقام السبعة من اسم الشبكة");return;}connect(s);
-  });
-  label(root,"الملف مضمّن في التطبيق. لو أندرويد رفض منفذ 80 هيتوقف التثبيت قبل إرسال الأمر. لا تستخدم المسار ده مع النسخة المستقلة.",14,mute);
-  button("لو منفذ 80 مقفول • بديل الكمبيوتر",this::fallback);
-  button("رجوع",this::home);
- }
- void fallback(){
-  release();page(6,"بديل التثبيت الأول");
-  LinearLayout p=panel();label(p,"باستخدام Windows أو macOS",19,mint);
-  label(p,"١   احفظ الملف المضمّن وانقله للكمبيوتر. نزّل أداة OTA من مشروع المطوّر قبل تغيير الشبكة.\n\n٢   اتصل من الكمبيوتر بشبكة TONLY_TAP_XXXXXXX. كلمة السر LGU_ وبعدها نفس السبعة حروف والأرقام.\n\n٣   اختار ملف 2.1.2 في أداة OTA واستنى لحد ما اللمبة تثبت. ارجع للتطبيق لإعداد الواي فاي.",16,ink);
-  action(p,"حفظ ملف 2.1.2",mint,()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"comMTTL-W01_2.1.2.fwr"),40));
-  button("صفحة أداة الكمبيوتر على GitHub",()->{
-   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ttaengz/mttl-w01-matterbridge/tree/main/tools")));}catch(Exception e){say("افتح github.com/ttaengz/mttl-w01-matterbridge من الكمبيوتر");}
-  });
-  button("إعداد الواي فاي",()->setup(""));button("رجوع",this::home);
- }
  protected void onActivityResult(int code,int status,Intent data){
   super.onActivityResult(code,status,data);
   if(code==40&&status==RESULT_OK&&data!=null&&data.getData()!=null){
@@ -285,49 +251,28 @@ public class Home extends Activity {
     listener.setReuseAddress(true);
     try{listener.bind(new InetSocketAddress(ip,80),1);}catch(IOException e){throw new IOException("تعذّر فتح منفذ 80 على الموبايل. لم يتم إرسال أمر. استخدم أداة الكمبيوتر للتثبيت الأول.");}
     command.connect(new InetSocketAddress(target,30300),6000);
-    ui.post(()->{say("انتظار طلب التحميل • لا تغلق التطبيق");scroll.scrollTo(0,0);});
+    ui.post(()->{say("انتظار طلب التحميل • لا تغلق التطبيق");});
     serve(listener,command,target,data,pct->ui.post(()->say("نقل الملف   "+pct+"%   •   لا تفصل الكهرباء")));
    }
    return ()->setup("اكتمل نقل الملف فقط. انتظر ثبات لمبة التشغيل وظهور شبكة الإعداد، ثم اضغط التحقق لمعرفة الإصدار المثبّت.");
   });
- }
- void setup(String msg){
-  release();page(3,"ربط المشترك");if(!msg.isEmpty())say(msg);
-  LinearLayout p=panel();label(p,"MTTL-W01-SETUP",20,mint);
-  label(p,"اتأكد إن شبكة الإعداد ظاهرة وقريبة منك. لو الجهاز متصل بالراوتر بالفعل، أضفه بعنوانه من الصفحة الرئيسية. الضغط المطوّل على زر النسخة المستقلة ممكن يصفّر عدادات الطاقة.",16,ink);
-  action(p,"الاتصال والتحقق من الإصدار",mint,()->connect(""));
-  button("الرجوع لمشتركاتي",this::home);
  }
  void verifySetup(Network n){
   work("فحص النسخة المثبّتة…",()->{
    String v=get(n,SETUP,"version").getString("version");JSONObject st=get(n,SETUP,"status");
    if(!v.startsWith("2.")||st.getInt("state")!=2)throw new IOException("الجهاز خارج وضع الإعداد • "+v);
    return ()->{
-    page(3,"شبكة المنزل");say("الإصدار المقروء  "+v+"   •   "+st.optString("mac"));
-    LinearLayout p=panel();label(p,"Wi-Fi  2.4 GHz   /   WPA2",18,ink);
-    label(p,"شبكة إعداد المشترك مفتوحة. أدخل البيانات في مكان موثوق فقط. التطبيق مش بيحفظ كلمة السر.",14,rose);
-    EditText ssid=input(p,"اسم الشبكة",false),pass=input(p,"كلمة السر",true);
-    action(p,"إرسال بيانات الشبكة",mint,()->{
-     String a=ssid.getText().toString(),b=pass.getText().toString();
+    js("setupInfo="+q("الإصدار "+v+"   •   "+st.optString("mac"))+";go('credentials')");
+   };
+  });
+ }
+ void join(Network n,String a,String b){
      if(a.isEmpty()||a.getBytes(UTF_8).length>32||(!b.isEmpty()&&(b.length()<8||b.length()>63))){say("راجع اسم الشبكة وطول كلمة السر");return;}
-     pass.setText("");work("إرسال بيانات الشبكة…",()->{
+     work("إرسال بيانات الشبكة…",()->{
       String body="ssid="+URLEncoder.encode(a,"UTF-8")+"&password="+URLEncoder.encode(b,"UTF-8");
       if(!http(n,SETUP,"wifi",body.getBytes(UTF_8),"application/x-www-form-urlencoded").optBoolean("accepted"))throw new IOException("لم يتم تأكيد استلام البيانات");
       return ()->{home();say("استلم المشترك البيانات. اتصل بشبكة المنزل وأدخل عنوان المشترك من قائمة الأجهزة في الراوتر.");};
      });
-    });button("رجوع",this::home);
-   };
-  });
- }
- void firmware(){
-  page(4,"إدارة الفيرموير");label(root,"الإصدار الحالي   "+ver+"   •   "+selected,16,mint);
-  LinearLayout p=panel();label(p,"النسخة المستقلة   2.1.2",19,ink);
-  label(p,"احفظ إعداداتك قبل التحديث. الانتقال من 2.0 قد يمسح الإعدادات والعدادات. ما تفصلش الكهرباء أثناء التحديث.",15,mute);
-  if(ver.equals(STANDALONE))label(p,"النسخة المضمّنة مثبتة بالفعل",16,mint);
-  else if(ver.matches("2[.]0[.][0-9]+|2[.]1[.][01]"))action(p,"تحديث إلى 2.1.2",mint,()->update(STANDALONE));
-  else label(p,"التحديث التلقائي غير متاح لهذا الإصدار",15,mute);
-  if(ver.equals(STANDALONE))action(root,"استرجاع نظام المصنع 1.0.66",rose,()->update(STOCK));
-  button("رجوع",()->open(selected));button("مشتركاتي",this::home);
  }
  void update(String target){
   boolean stock=target.equals(STOCK);
@@ -347,7 +292,9 @@ public class Home extends Activity {
   work("فتح إعدادات المشترك…",()->{Network n=wifi();String ip=selected;identify(n,ip);
    return ()->{
     if(!cm.bindProcessToNetwork(n)){say("تعذّر استخدام الواي فاي");return;}
-    page(5,"إعدادات المشترك");button("العودة للتحكم",this::closeWeb);
+    screen=5;epoch++;
+    LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setBackgroundColor(0xff101620);
+    Button back=new Button(this);back.setText("العودة إلى Voltra Home");back.setOnClickListener(view->closeWeb());box.addView(back);container.addView(box);
     String base="http://"+ip+"/";web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
     web.setWebViewClient(new WebViewClient(){
@@ -356,14 +303,14 @@ public class Home extends Activity {
       return r.getUrl().toString().startsWith(base)?null:new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
      }
      public void onPageFinished(WebView w,String url){if(url.startsWith(base))w.evaluateJavascript("(()=>{let k='mttl.preview.display.v1',x=JSON.parse(localStorage.getItem(k)||'{}');if(x.language!=='en'){x.language='en';localStorage.setItem(k,JSON.stringify(x));location.reload()}})()",null);}
-    });web.setWebChromeClient(new WebChromeClient());root.addView(web,new LinearLayout.LayoutParams(-1,Math.max(dp(380),scroll.getHeight()-dp(180))));web.loadUrl(base);
+    });web.setWebChromeClient(new WebChromeClient());box.addView(web,new LinearLayout.LayoutParams(-1,0,1));web.loadUrl(base);
    };
   });
  }
- void destroyWeb(){if(web!=null){root.removeView(web);web.destroy();web=null;cm.bindProcessToNetwork(null);}}
- void closeWeb(){destroyWeb();home();open(selected);}
- public void onBackPressed(){if(busy){Toast.makeText(this,"انتظر انتهاء العملية",Toast.LENGTH_SHORT).show();return;}if(screen==5)closeWeb();else if(screen!=0)home();else super.onBackPressed();}
+ void destroyWeb(){if(web!=null){container.removeView((View)web.getParent());((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;cm.bindProcessToNetwork(null);}}
+ void closeWeb(){destroyWeb();screen=1;schedule();js("go('dash')");}
+ public void onBackPressed(){if(busy)return;if(screen==5)closeWeb();else js("back()");}
  protected void onResume(){super.onResume();active=true;if(screen==1)schedule();}
  protected void onPause(){active=false;epoch++;super.onPause();}
- protected void onDestroy(){epoch++;release();destroyWeb();pool.shutdown();super.onDestroy();}
+ protected void onDestroy(){epoch++;release();destroyWeb();container.removeView(surface);surface.destroy();pool.shutdown();super.onDestroy();}
 }
