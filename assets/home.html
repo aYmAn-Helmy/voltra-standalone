@@ -32,6 +32,12 @@ input,select{width:100%;padding:13px;background:var(--bg);border-radius:14px;bor
 .row small,.flex span,.hero bdi,.tile .num{overflow-wrap:anywhere}.hero bdi{max-width:100%}.hero .line>div{min-width:0}.hero .line{align-items:flex-start}.tile .flex{flex-wrap:wrap}.tile .info .flex{min-height:23px}.bar{background:var(--line);border-radius:10px;height:7px;margin:8px 0 14px;overflow:hidden}.bar div{background:var(--green);height:100%;border-radius:10px}.chart{width:100%;height:115px;margin:8px 0}.demo{color:var(--sky);border:1px solid #9dacf553;padding:7px 12px;border-radius:14px;font-size:13px;margin-bottom:14px}
 #busy{position:fixed;inset:0;z-index:30;background:#0002;display:none}#busy:before{content:'';position:absolute;top:0;height:3px;background:var(--green);width:32%;animation:slide 1s alternate infinite linear}
 @keyframes slide{from{left:0}to{left:68%}}@media(max-width:360px){#app{padding:12px 12px 100px}.tile{padding:11px}.grid{gap:9px}.hero{padding:15px}.big{font-size:36px}.row{gap:9px;padding:12px}.nav i{padding:5px 12px}.hero .line bdi{font-size:14px}}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;min-width:46px;width:46px;height:27px;border:0;border-radius:18px;background:#58697e;padding:4px;margin:2px;direction:ltr}
+input[type=checkbox]:before{content:'';display:block;height:19px;width:19px;background:white;border-radius:50%}
+input[type=checkbox]:checked{background:var(--green)}input[type=checkbox]:checked:before{transform:translateX(19px);background:var(--deep)}
+label.kv{color:var(--ink);font-weight:bold;overflow-wrap:anywhere}
+.shortcuts{margin-top:10px}.shortcuts b{margin-bottom:0}.shortcuts .ic{background:var(--tint);color:var(--green)}
+input,select{min-width:0;max-width:100%}input:disabled{opacity:.48}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}summary{cursor:pointer}#events{max-height:280px;overflow:auto}#events p{padding:6px 0;border-bottom:1px solid var(--line)}
 </style>
 <body><main id="app"></main><div id="sheet"></div><div id="toast" role="status"></div><div id="busy"></div>
 <script>
@@ -47,13 +53,13 @@ function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(
 function msg(t,error=false){error=error||/لم يتم|تعذّر|انقطع|غير صحيح/.test(t);let m=$('msg');if(!m)return;m.textContent=t;m.className=error?'error':'';if(t)window.scrollTo(0,0)}
 function lock(b){busy=b;$('busy').style.display=b?'block':'none'}
 function init(data){list=data.devices;light=data.light;custom=data.labels;document.body.classList.toggle('light',light);ip='';d=null;hist=[];demo=false;online=false;go('home')}
-function showDevice(addr,v,data,tab){demo=false;ip=addr;ver=v;hist=[];d=data;page=tab==='energy'?'energy':'dash';sample(data);window.scrollTo(0,0)}
-function sample(data){d=data;online=true;last=Date.now();if(Number.isFinite(d.power_mw)){hist.push({x:last,y:d.power_mw/1000});if(hist.length>120)hist.shift()}if(['dash','energy'].includes(page))paint()}
-function offline(){online=false;if(['dash','energy','settings'].includes(page))paint();$('sheet').innerHTML=''}
-function sim(){demo=online=true;ip='';ver='2.1.2';d={name:'غرفة المعيشة',power_mw:186400,voltage_dv:2286,current_ma:820,meter_wh:42670,hardware_ready:true,channels:['الشاشة','بلايستيشن','الإضاءة','الراوتر'].map((name,i)=>({name,on:i!=2,power_mw:[72100,104500,0,9800][i],temp_dc:[325,342,275,305][i],current_ma:[320,457,0,43][i],meter_wh:[15280,17820,1850,7720][i]}))};last=Date.now();hist=[42,48,47,45,76,79,76,80,79,141,149,135,140,157,159,182,186.4].map((y,i)=>({x:last-(16-i)*6000,y}));go('dash')}
+function showDevice(addr,v,data,tab){demo=false;ip=addr;ver=v;hist=[];d=data;resetTools();page=tab==='energy'?'energy':'dash';sample(data);window.scrollTo(0,0)}
+function sample(data){tracking(data);d=data;online=true;last=Date.now();if(Number.isFinite(d.power_mw)){hist.push({x:last,y:d.power_mw/1000});if(hist.length>120)hist.shift()}if(['dash','energy'].includes(page))paint()}
+function offline(){if(online)note('انقطع الاتصال');online=false;if(['dash','energy','settings'].includes(page))paint();$('sheet').innerHTML=''}
+function sim(){demo=online=true;ip='';ver='2.1.2';d={name:'غرفة المعيشة',power_mw:186400,voltage_dv:2286,current_ma:820,meter_wh:42670,hardware_ready:true,channels:['الشاشة','بلايستيشن','الإضاءة','الراوتر'].map((name,i)=>({name,on:i!=2,power_mw:[72100,104500,0,9800][i],temp_dc:[325,342,275,305][i],current_ma:[320,457,0,43][i],meter_wh:[15280,17820,1850,7720][i]}))};resetTools();last=Date.now();hist=[42,48,47,45,76,79,76,80,79,141,149,135,140,157,159,182,186.4].map((y,i)=>({x:last-(16-i)*6000,y}));go('dash')}
 function exit(){closeSheet();if(demo){demo=false;d=null;ip='';hist=[];go('home')}else send('home')}
 function go(p){closeSheet();page=p;paint();window.scrollTo(0,0)}
-function back(){if(busy)return;if($('sheet').innerHTML)return closeSheet();if(page==='home')send('quit');else if(['settings','energy'].includes(page))go(d?'dash':'home');else if(page==='firm')go('settings');else if(page==='ip')go(list.length?'add':'home');else exit()}
+function back(){if(busy)return;if($('sheet').innerHTML)return closeSheet();if(page==='home')send('quit');else if(['settings','energy'].includes(page))go(d?'dash':'home');else if(modules[page])go('settings');else if(page==='ip')go(list.length?'add':'home');else exit()}
 const row=(k,t,s,a,c='')=>'<button class="row '+c+'" onclick="'+a+'"><span class="ic">'+icon(k)+'</span><div><b>'+esc(t)+'</b><small>'+s+'</small></div>'+icon('left',17)+'</button>';
 const btn=(s,a,c='')=>'<button class="btn '+c+'" onclick="'+a+'">'+s+'</button>';
 const link=(s,a)=>'<button class="link" onclick="'+a+'">'+s+'</button>';
@@ -77,16 +83,15 @@ function paint(){
   row('router','ربط المشترك بالواي فاي','النسخة المستقلة مثبّتة بالفعل',"go('setup')",'blue')+
   row('chip','على نظام المصنع','تثبيت النسخة المستقلة 2.1.2',"go('factory')",'blue')+
   '<div class="center">'+link('جرّب لوحة التحكم بدون جهاز','sim()')+'</div>';
- }else if(page==='dash')body+=dashboard();
+ }else if(page==='dash')body+=dashboard()+btn(icon('settings')+' إدارة المشترك',"go('settings')",'alt');
  else if(page==='energy')body+=energy();
  else if(page==='settings'){
   body+='<h1>الإعدادات</h1>'+row(light?'moon':'sun',light?'الوضع الداكن':'الوضع الفاتح','تغيير مظهر التطبيق','theme()');
-  if(d)body+='<div class="box">'+kv('المشترك',esc(d.name))+kv('العنوان',demo?'تجريبي':bi(ip))+kv('الفيرموير',bi(ver))+'</div>'+row('clock','الجداول والحماية','فتح لوحة المشترك الأصلية بالإنجليزية',"deviceAction('advanced')")+row('chip','إدارة الفيرموير','التحديث أو استعادة نظام المصنع',"deviceAction('firm')",'blue');
-  body+='<p>التحكم محلي وغير مشفّر. استخدم شبكة موثوقة فقط.</p><small class="center">Voltra Home · 1.1.0</small>';
- }else body+=wizard();
+  if(d)body+='<div class="box">'+kv('المشترك',esc(d.name))+kv('العنوان',demo?'تجريبي':bi(ip))+kv('الفيرموير',bi(ver))+'</div>'+tools();
+  body+='<p>التحكم محلي وغير مشفّر. استخدم شبكة موثوقة فقط.</p><small class="center">Voltra Home · 1.2.0</small>';
+ }else if(modules[page]&&page!=='firm')body+=manager();else body+=wizard();
  $('app').innerHTML=body+(main?nav():'');
 }
-function deviceAction(a){if(demo)return toast('الميزة متاحة مع مشترك حقيقي فقط');if(!online)return toast('تحقق من الاتصال أولًا');if(a==='firm')go(a);else send(a)}
 function openAt(i){send('open',{ip:list[i].ip})}
 function forget(i){send('forget',{ip:list[i].ip})}
 function meta(i){let m=demo?null:custom[ip+'_'+i];return m||{name:d.channels[i].name||'مخرج '+(i+1),icon:demo?['tv','game','lamp','router'][i]:'plug'}}
@@ -122,9 +127,162 @@ function wizard(){
  if(page==='factory')return steps('التثبيت الأول',['تأكد من الموديل MTTL-W01. افصل الأجهزة من المخارج واترك المشترك متصلًا بالكهرباء.','اضغط الزر الرئيسي لمدة 10 ثوانٍ حتى تظهر شبكة '+bi('TONLY_TAP_XXXXXXX')+'.','أدخل آخر 7 حروف وأرقام من اسم الشبكة ووافق على طلب الاتصال.'],'<label>رمز الشبكة<input dir="ltr" id="suffix" autocapitalize="off" autocomplete="off" placeholder="XXXXXXX"></label>'+btn('اتصال لتثبيت 2.1.2',"send('connect',{factory:true,suffix:$('suffix').value.trim()})"))+'<p>لا تفصل الكهرباء أثناء التثبيت. إذا تعذّر فتح منفذ 80 على الهاتف، استخدم بديل الكمبيوتر.</p>'+row('tv','التثبيت بالكمبيوتر','Windows أو macOS',"send('fallback')",'blue');
  if(page==='fallback')return steps('التثبيت بالكمبيوتر',['احفظ الملف وانقله للكمبيوتر. نزّل أداة OTA قبل تغيير الشبكة.','اتصل من الكمبيوتر بشبكة '+bi('TONLY_TAP_XXXXXXX')+' بكلمة السر '+bi('LGU_XXXXXXX')+' باستخدام نفس رمز الشبكة.','اختر ملف 2.1.2 في الأداة وانتظر ثبات اللمبة. ارجع للتطبيق لربط الشبكة.'],btn('حفظ ملف 2.1.2',"send('export')")+btn('صفحة أداة الكمبيوتر',"send('tool')",'alt'))+btn('ربط المشترك',"go('setup')");
  if(page==='setup')return steps('ربط المشترك',['انتظر ظهور شبكة '+bi('MTTL-W01-SETUP')+'.','وافق على طلب Android للاتصال ثم راجع الإصدار.'],btn('الاتصال والتحقق من الإصدار',"send('connect',{suffix:''})"))+'<p>لو المشترك متصل بالراوتر، أضفه بعنوانه. الضغط المطوّل على زر النسخة المستقلة قد يصفّر عدادات الطاقة.</p>';
- if(page==='credentials')return '<h1>شبكة المنزل</h1><div class="box"><p>'+esc(setupInfo)+'</p><h2>Wi-Fi 2.4 GHz · WPA2</h2><label>اسم الشبكة<input id="ssid" autocomplete="off" dir="auto"></label><label>كلمة السر<input id="pass" type="password" autocomplete="off" dir="ltr"></label><p>شبكة الإعداد مفتوحة. استخدم مكانًا موثوقًا. التطبيق لا يحفظ كلمة السر.</p>'+btn('إرسال بيانات الشبكة',"send('join',{ssid:$('ssid').value,pass:$('pass').value});$('pass').value=''")+'</div>';
- if(page==='firm')return '<h1>إدارة الفيرموير</h1><div class="box">'+kv('الإصدار المثبّت',bi(ver))+kv('الإصدار المضمّن',bi('2.1.2'))+'<p>احفظ إعداداتك قبل التحديث. الانتقال من 2.0 قد يمسح الإعدادات والعدادات. لا تفصل الكهرباء أثناء الكتابة.</p>'+(ver==='2.1.2'?btn('استعادة نظام المصنع 1.0.66',"send('stock')",'red'):/^2[.](0[.]\d+|1[.][01])$/.test(ver)?btn('تحديث إلى 2.1.2',"send('update')"):'<p>هذا الإصدار غير مدعوم للتحديث.</p>')+'</div>';
+ if(page==='credentials')return '<h1>شبكة المنزل</h1><div class="box"><p>'+esc(setupInfo)+'</p><h2>Wi-Fi 2.4 GHz · WPA2</h2>'+btn('البحث عن الشبكات',"send('scan')",'alt')+'<div id="networks"></div><label>اسم الشبكة<input id="ssid" autocomplete="off" dir="auto"></label><label>كلمة السر<input id="pass" type="password" autocomplete="off" dir="ltr"></label><p>شبكة الإعداد مفتوحة. استخدم مكانًا موثوقًا. التطبيق لا يحفظ كلمة السر.</p>'+btn('إرسال بيانات الشبكة',"send('join',{ssid:$('ssid').value,pass:$('pass').value});$('pass').value=''")+'</div>';
+ if(page==='firm')return '<h1>إدارة الفيرموير</h1><div class="box">'+kv('الإصدار المثبّت',bi(ver))+kv('الإصدار المضمّن',bi('2.1.2'))+'<p>احفظ إعداداتك قبل التحديث. الانتقال من 2.0 قد يمسح الإعدادات والعدادات. لا تفصل الكهرباء أثناء الكتابة.</p>'+(ver==='2.1.2'?btn('استعادة نظام المصنع 1.0.66',"if(!demo)send('stock');else toast('غير متاح في المعاينة')",'red'):/^2[.](0[.]\d+|1[.][01])$/.test(ver)?btn('تحديث إلى 2.1.2',"if(!demo)send('update');else toast('غير متاح في المعاينة')"):'<p>هذا الإصدار غير مدعوم للتحديث.</p>')+'</div>'+btn('اختيار ملف FWR من الهاتف',"if(!demo)send('choose');else toast('غير متاح في المعاينة')",'alt')+'<p>اختر ملفًا موثوقًا ومتوافقًا مع الموديل فقط. لا تفصل الكهرباء أثناء التحديث.</p>';
  return ''
 }
+let cfg=null,st={},stamp=0,table=[],events=[],diag={},follow=true;
+const modules={
+ schedules:['clock','الجداول','حتى 8 مواعيد للتشغيل والفصل'],
+ timers:['power','مؤقتات الفصل','مدة مستقلة لكل مخرج'],
+ protect:['shield','الحماية','الحرارة والتيار والقدرة'],
+ locks:['lock','قفل الأزرار','تقييد الأزرار الفعلية على المشترك'],
+ names:['plug','أسماء الجهاز والمخارج','الحفظ على المشترك نفسه'],
+ network:['wifi','الشبكة','البحث عن شبكات وتغيير الاتصال'],
+ mqtt:['router','Home Assistant · MQTT','الاتصال بخادم محلي'],
+ logs:['chart','السجل والتشخيص','الأحداث والحساسات والذاكرة'],
+ firm:['chip','إدارة الفيرموير','التحديث والاستعادة واختيار ملف']
+};
+paths.shield='M12 2 3 6v6q1 6 9 10 8-4 9-10V6ZM8 12l3 3 5-6';
+paths.lock='M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3';
+const copy=o=>JSON.parse(JSON.stringify(o)),pad=n=>String(n).padStart(2,'0'),days=['الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'],repeat=['','يوميًا','أيام محددة','يوم من الشهر','آخر يوم في الشهر'];
+const field=(id,title,v='',type='text',attrs='')=>'<label>'+esc(title)+'<input id="'+id+'" type="'+type+'" value="'+esc(v)+'" autocomplete="off" '+attrs+'></label>';
+const choice=(id,title,opts,v,attrs='')=>'<label>'+esc(title)+'<select id="'+id+'" '+attrs+'>'+opts.map(([a,t])=>'<option value="'+esc(a)+'" '+(String(v)===String(a)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+const check=(id,label,on)=>'<label class="kv">'+esc(label)+'<input type="checkbox" id="'+id+'" '+(on?'checked':'')+'></label>';
+const box=x=>'<section class="box">'+x+'</section>',num=id=>Number($(id).value);
+function note(s){events.unshift(new Date().toLocaleTimeString('ar-EG')+'  ·  '+s);events.length=Math.min(events.length,100);drawEvents()}
+function drawEvents(){if(!$('events'))return;const el=$('events'),pos=el.scrollTop,old=el.scrollHeight;el.innerHTML=events.map(x=>'<p>'+esc(x)+'</p>').join('')||'<small>لا توجد أحداث</small>';el.scrollTop=follow?0:pos+el.scrollHeight-old}
+function tracking(data){
+ if(!online)note('عاد الاتصال');
+ if(d&&d.channels)d.channels.forEach((c,i)=>{if(c.on!==data.channels[i].on)note('المخرج '+(i+1)+' • '+(data.channels[i].on==null?'حالة غير معروفة':data.channels[i].on?'تشغيل':'فصل'))});
+ if(d&&data.mqtt_state!==d.mqtt_state)note('تغير اتصال MQTT');
+ if(d&&data.protection&&data.protection.reason&&JSON.stringify(data.protection)!==JSON.stringify(d.protection))note('حالة الحماية • '+maskText(data.protection.reason));
+}
+function tick(status,lag=0){if(st.uptime_ms>status.uptime_ms)note('إعادة تشغيل المشترك');st=status;stamp=Date.now()-lag;clocks()}
+function resetTools(){
+ cfg=null;events=[];st={};diag={};note('فتح المشترك');
+ if(demo){cfg={device:d.name,channels:d.channels.map(c=>c.name),timer_minutes:[0,0,0,0],button_lock:0,broker:'',user:'',port:1883,topic:'mttl',enabled:false,language:1,schedule_hex:'7800'+'00'.repeat(48),protection:{enabled:7,current:16000,power:3000,temperature:90}};tick({unix_ms:Date.now(),uptime_ms:12000,mac:'تجريبي',rssi:-52})}
+}
+function tools(){
+ return '<h2>إدارة المشترك</h2><div class="grid shortcuts">'+Object.keys(modules).slice(0,4).map(k=>'<button class="tile" onclick="tool(\''+k+'\')"><span class="ic">'+icon(modules[k][0])+'</span><b>'+modules[k][1]+'</b></button>').join('')+'</div>'+Object.entries(modules).slice(4).map(([k,[ic,t,s]])=>row(ic,t,s,"tool('"+k+"')",'blue')).join('')
+}
+function tool(k){
+ if(!online)return toast('راجع الاتصال بالمشترك');
+ if(k==='firm'||k==='network')return go(k);
+ if(k==='logs'){if(demo)report({status:st,device:d});else send('diagnostics');return}
+ if(demo)loaded(k,cfg,st);else send('config',{section:k})
+}
+function loaded(k,c,status){cfg=c;tick(status);go(k);clocks()}
+function report(r){diag=r;if(typeof r.status==='object')tick(r.status);go('logs');drawEvents()}
+function savedConfig(c){
+ cfg=c;d.name=c.device;d.channels.forEach((ch,i)=>ch.name=c.channels[i]);
+ list.forEach(x=>{if(!demo&&x.ip===ip)x.name=c.device});
+ note('حفظ '+modules[page][1]);paint();clocks();toast(demo?'تم تطبيق التغيير في المعاينة فقط':'تم التحقق من حفظ الإعدادات على المشترك')
+}
+function persist(patch,password='',clear=false){
+ if(!online)return toast('أعد الاتصال قبل الحفظ');
+ if(demo)return savedConfig({...cfg,...patch});
+ send('commit',{base:cfg,patch,password,clear})
+}
+function parseHex(hex){
+ const raw=Uint8Array.from(hex.match(/../g),x=>parseInt(x,16)),v=new DataView(raw.buffer);
+ return {zone:v.getInt16(0,true),items:Array.from({length:8},(_,i)=>{let j=2+6*i;return {min:v.getUint16(j,true),type:raw[j+2]&127,active:!!(raw[j+2]&128),day:raw[j+3],ch:raw[j+4],on:raw[j+5]}})}
+}
+function packHex(zone,items){
+ const raw=new Uint8Array(50),v=new DataView(raw.buffer);v.setInt16(0,zone,true);
+ items.forEach((r,i)=>{if(!r.type)return;let j=2+6*i;v.setUint16(j,r.min,true);raw.set([r.type+(r.active?128:0),r.day,r.ch,r.on],j+2)});
+ return Array.from(raw,x=>x.toString(16).padStart(2,'0')).join('')
+}
+function zoneText(v){return 'UTC'+(v<0?'-':'+')+pad(Math.floor(Math.abs(v)/60))+':'+pad(Math.abs(v)%60)}
+function schedules(){
+ const plan=parseHex(cfg.schedule_hex);table=plan.items;
+ return box(choice('zone','فرق التوقيت · التوقيت الصيفي يدوي',Array.from({length:105},(_,i)=>[15*i-720,zoneText(15*i-720)]),plan.zone,'dir="ltr" onchange="clocks()"')+
+ '<div class="flex"><small id="ntp"></small>'+link('توقيت الهاتف',"$('zone').value=-new Date().getTimezoneOffset();clocks()")+'</div>')+
+ '<div class="flex"><h2>المواعيد</h2>'+link('＋ إضافة موعد','editor(-1)')+'</div><div id="rules">'+rules()+'</div><p>عند التعارض ينفَّذ آخر موعد في القائمة. الأيام غير الموجودة والمواعيد الفائتة يتم تخطّيها.</p>'+btn('حفظ الجداول على المشترك','storeRules()')
+}
+function rules(){
+ return table.map((r,i)=>!r.type?'':box('<div class="flex"><b>'+bi(pad(Math.floor(r.min/60))+':'+pad(r.min%60))+' · '+(r.on?'تشغيل':'فصل')+'</b>'+link(r.active?'مفعّل':'معطّل','flip('+i+')')+'</div><p>'+esc(r.ch===4?'كل المخارج':cfg.channels[r.ch])+' · '+(r.type===2?days.filter((_,j)=>r.day&(1<<j)).join('، '):r.type===3?'يوم '+r.day+' من الشهر':repeat[r.type])+'</p><div class="flex">'+link('تعديل','editor('+i+')')+ico('trash','removeRule('+i+')','حذف')+'</div>')).join('')||box('<p>لا توجد مواعيد. أضف موعدًا ثم احفظ الجداول.</p>')
+}
+function flip(i){table[i].active=!table[i].active;$('rules').innerHTML=rules()}
+function removeRule(i){table[i]={type:0};$('rules').innerHTML=rules()}
+function modeChanged(){$('week').hidden=num('repeat')!==2;$('month').hidden=num('repeat')!==3}
+function editor(i){
+ if(i<0)i=table.findIndex(r=>!r.type);
+ if(i<0)return toast('الحد الأقصى 8 مواعيد');
+ let options=[...cfg.channels,'كل المخارج'].map((v,j)=>[j,j===4?v:(j+1)+' · '+v]).filter(([j])=>j===4?!cfg.timer_minutes.some(Boolean):!cfg.timer_minutes[j]);
+ if(!options.length)return toast('احذف مؤقتًا أولًا لتحرير مخرج');
+ let r=table[i].type?table[i]:{type:1,day:0,min:600,ch:options[0][0],on:0,active:true};
+ $('sheet').innerHTML='<article><div class="flex"><h2>موعد '+(i+1)+'</h2>'+ico('x','closeSheet()','إغلاق')+'</div>'+field('at','الوقت',pad(Math.floor(r.min/60))+':'+pad(r.min%60),'time','required dir="ltr"')+choice('repeat','التكرار',repeat.map((s,j)=>[j,s]).slice(1),r.type,'onchange="modeChanged()"')+'<div id="week">'+days.map((x,j)=>check('day'+j,x,r.type===2&&(r.day&(1<<j)))).join('')+'</div><div id="month">'+field('date','يوم الشهر',r.type===3?r.day:1,'number','min="1" max="31" required')+'</div>'+choice('channel','المخرج',options,r.ch)+choice('onOff','الأمر',[[1,'تشغيل'],[0,'فصل']],r.on)+check('enabled','تفعيل الموعد',r.active)+'<p>المخارج المرتبطة بمؤقت غير متاحة. احفظ الجداول بعد الانتهاء.</p>'+btn('إضافة إلى القائمة','applyRule('+i+')')+'</article>';modeChanged()
+}
+function applyRule(i){
+ let type=num('repeat'),day=type===2?days.reduce((m,_,j)=>m+($('day'+j).checked?1<<j:0),0):type===3?num('date'):0;
+ if(!$('at').value||type===2&&!day||type===3&&!$('date').checkValidity())return toast('راجع الوقت والأيام');
+ let [hh,mm]=$('at').value.split(':').map(Number);
+ table[i]={type,day,min:hh*60+mm,ch:num('channel'),on:num('onOff'),active:$('enabled').checked};closeSheet();$('rules').innerHTML=rules();toast('اضغط حفظ الجداول لتطبيق التغييرات')
+}
+function storeRules(){persist({schedule_hex:packHex(num('zone'),table)})}
+function clocks(){
+ const delta=Date.now()-stamp;
+ if($('ntp'))$('ntp').textContent=st.unix_ms?'ساعة المشترك '+new Date(st.unix_ms+delta+num('zone')*60000).toISOString().slice(11,19):'الساعة غير متزامنة • يلزم NTP لتنفيذ المواعيد';
+ if(page==='timers')for(let i=0;i<4;i++){
+  if(!$('left'+i))continue;
+  let sec=(d.timer_running&(1<<i))&&d.timer_end?Math.max(0,Math.ceil(((d.timer_end[i]-st.uptime_ms-delta)|0)/1000)):null;
+  $('left'+i).textContent=!online?'غير متصل':sec===null?(cfg.timer_minutes[i]?'يبدأ عند التشغيل':'بدون مؤقت'):'متبقي '+pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)
+ }
+}
+setInterval(clocks,1000);
+function timers(){
+ let plan=parseHex(cfg.schedule_hex);
+ return '<p>فصل تلقائي بعد التشغيل من دقيقة إلى 24 ساعة. اكتب صفرًا للإلغاء. عند إعادة التشغيل يبدأ المؤقت من جديد للمخرج العامل.</p>'+cfg.timer_minutes.map((v,i)=>{
+ let blocked=plan.items.some(r=>r.type&&(r.ch===4||r.ch===i));
+ return box('<div class="flex"><b>'+esc(cfg.channels[i])+'</b><small id="left'+i+'"></small></div>'+field('tm'+i,'المدة بالدقائق',v,'number','required min="0" max="1440" '+(blocked?'disabled':''))+(blocked?'<small>احذف جدول المخرج أولًا حتى لو كان معطّلًا.</small>':''))
+ }).join('')+btn('حفظ المؤقتات','storeTimers()')
+}
+function storeTimers(){
+ let m=cfg.timer_minutes.map((_,i)=>num('tm'+i));
+ if(m.some((v,i)=>!$('tm'+i).checkValidity()))return toast('أدخل عددًا صحيحًا بين 0 و1440');persist({timer_minutes:m})
+}
+function maskText(n){return ['الحرارة','التيار','القدرة'].filter((_,i)=>n&(1<<i)).join('، ')||'لا يوجد'}
+function protection(){
+ let p=cfg.protection;
+ return '<p>تُفصل كل المخارج عند تجاوز الحرارة مرة واحدة، أو تجاوز التيار أو القدرة في جولتين متتاليتين. القياس دوري وقد يستغرق نحو 10 ثوانٍ.</p>'+
+ [['حرارة أي مخرج','°C',50,90,1,p.temperature],['إجمالي التيار','A',1,16,0.001,p.current/1000],['إجمالي القدرة','W',100,3000,1,p.power]].map(([t,u,l,h,s,v],i)=>box(check('en'+i,t,p.enabled&(1<<i))+field('lim'+i,'\u2066'+l+' – '+h+' '+u+'\u2069',v,'number','min="'+l+'" max="'+h+'" required step="'+s+'" dir="ltr"'))).join('')+
+ box(kv('سبب الفصل المسجّل',maskText(d.protection&&d.protection.reason))+kv('أخطاء القياس',maskText(d.protection&&d.protection.error)))+btn('حفظ حدود الحماية','storeProtection()')
+}
+function storeProtection(){
+ if([0,1,2].some(i=>!$('lim'+i).checkValidity()))return toast('راجع الحدود المسموح بها');
+ persist({protection:{enabled:[0,1,2].reduce((v,i)=>v+($('en'+i).checked?1<<i:0),0),temperature:num('lim0'),current:Math.round(num('lim1')*1000),power:num('lim2')}})
+}
+function locks(){return '<p>فعّل القفل لمنع التشغيل والفصل من الزر الفعلي. تظل الجداول والحماية والتحكم من التطبيق متاحة.</p>'+box(cfg.channels.map((x,i)=>check('l'+i,(i+1)+' · '+x,cfg.button_lock&(1<<i))).join(''))+btn('حفظ الأقفال',"persist({button_lock:cfg.channels.reduce((a,x,i)=>a+($('l'+i).checked?1<<i:0),0)})")}
+function names(){return '<p>هذه الأسماء تُحفظ على المشترك. الاسم المخصص من بطاقة المخرج له الأولوية على هذا الهاتف.</p>'+box(field('titleName','اسم المشترك',cfg.device)+cfg.channels.map((x,i)=>field('n'+i,'مخرج '+(i+1),x)).join('')+choice('lang','لغة واجهة الفيرموير',[[0,'الكورية'],[1,'الإنجليزية']],cfg.language))+btn('حفظ الأسماء','storeNames()')}
+function storeNames(){
+ let device=$('titleName').value.trim(),channels=cfg.channels.map((_,i)=>$('n'+i).value.trim());
+ if([device,...channels].some(x=>!x||new TextEncoder().encode(x).length>64))return toast('أدخل أسماء لا تتجاوز 64 بايت لكل اسم');persist({device,channels,language:num('lang')})
+}
+function mqtt(){
+ return '<p>لشبكة محلية موثوقة فقط. بيانات الاتصال تُرسل بدون تشفير.</p>'+box(check('mqon','تفعيل MQTT',cfg.enabled)+kv('الحالة',['متوقف','انتظار','اتصال','اتصال','اتصال','متصل','خطأ'][d.mqtt_state]||'—')+field('host','عنوان الخادم IPv4',cfg.broker)+field('port','المنفذ',cfg.port,'number','required min="1" max="65535"')+field('user','اسم المستخدم',cfg.user)+field('pwd',cfg.mqtt_password_set?'كلمة السر • اتركها فارغة للاحتفاظ بها':'كلمة السر','','password')+check('clearPass','حذف كلمة السر المحفوظة',false)+field('topic','بادئة الموضوع',cfg.topic))+btn('حفظ الاتصال','storeMqtt()')
+}
+function storeMqtt(){
+ let enabled=$('mqon').checked,broker=$('host').value.trim(),port=num('port'),user=$('user').value,topic=$('topic').value.trim(),pass=$('pwd').value,clear=$('clearPass').checked;
+ if(!$('port').checkValidity()||enabled&&(!topic||broker.split('.').length!==4||broker.split('.').some(x=>!/^\d{1,3}$/.test(x)||+x>255))||clear&&pass)return toast('راجع العنوان والمنفذ والموضوع وكلمة السر');
+ $('pwd').value='';persist({enabled,broker,port,user,topic},pass,clear)
+}
+function ssid(hex){try{return new TextDecoder().decode(Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)))}catch(e){return ''}}
+function networks(arr){
+ let pairs=arr.map(a=>[ssid(a.ssid_hex),ssid(a.ssid_hex)+' · '+a.rssi+' dBm']).filter(v=>v[0]);
+ $('networks').innerHTML=pairs.length?choice('aps','الشبكات المتاحة',[['','اختر شبكة'],...pairs],'',"onchange=\"$('ssid').value=this.value\""):'<p>لم تظهر شبكات. اكتب الاسم يدويًا.</p>'
+}
+function network(){
+ return '<p>شبكة 2.4 GHz • قد يتغير عنوان IP بعد الاتصال. التطبيق لا يحفظ كلمة السر.</p>'+box(kv('الشبكة الحالية',esc(ssid(st.ssid_hex)||'—'))+btn('بحث من المشترك',"if(!demo)send('scan');else toast('البحث متاح مع جهاز حقيقي')",'alt')+'<div id="networks"></div>'+field('ssid','اسم الشبكة')+field('pass','كلمة السر','','password')+btn('تغيير الشبكة',"if(demo)toast('المعاينة لا تغيّر الشبكة');else send('changeWifi',{ssid:$('ssid').value,pass:$('pass').value});$('pass').value=''"))
+}
+function logs(){
+ let storage=st.storage||[],fw=diag['firmware/status']||{};
+ return box(kv('عنوان MAC',bi(st.mac||'—'))+kv('الشبكة',esc(ssid(st.ssid_hex)||'—'))+kv('وقت الاتصال',st.connected_unix_ms?esc(new Date(st.connected_unix_ms).toLocaleString('ar-EG')):'—')+kv('الإشارة',bi(st.rssi==null?'—':st.rssi+' dBm'))+kv('زمن التشغيل',Math.floor(st.uptime_ms/60000)+' دقيقة')+kv('مزامنة الساعة',st.unix_ms?esc(new Date(st.unix_ms).toLocaleString('ar-EG')):'غير متزامنة')+kv('آخر حفظ',storage[0]?esc(new Date(storage[0]*1000).toLocaleString('ar-EG')):storage[1]?'الوقت غير متزامن':'—')+kv('حالة التخزين',storage[3]?'فشل آخر حفظ':storage[1]?'تم الحفظ':'انتظار')+kv('محاولات الحفظ الفاشلة',storage[2]||0)+kv('رقم البناء',bi(fw.build_id||'—')))+btn('تحديث التشخيص',"tool('logs')",'alt')+
+ '<div class="head"><h2>أحداث الجلسة</h2>'+link('مسح السجل','events=[];drawEvents()')+'</div>'+check('follow','متابعة أحدث حدث',follow).replace('type="checkbox"','type="checkbox" onchange="follow=this.checked;drawEvents()"')+'<div class="box" id="events"></div><h2>بيانات التشخيص</h2>'+Object.keys(diag).map(k=>'<details class="box"><summary>'+esc(({status:'الشبكة والتخزين',energy:'العدادات والقراءات المستبعدة',memory:'الذاكرة',control:'طابور التحكم',device:'المخارج والحماية','firmware/status':'الفيرموير'})[k])+'</summary><pre dir="ltr">'+esc(JSON.stringify(diag[k],null,2))+'</pre></details>').join('')
+}
+function manager(){
+ return '<h1>'+modules[page][1]+'</h1>'+(demo?'<small>وضع المعاينة • لا يتم إرسال أي إعدادات</small>':'')+({schedules,timers,protect:protection,locks,names,mqtt,logs,network})[page]()
+}
+
 if(!window.Voltra)init({devices:[],labels:{},light:false});
 </script></body></html>

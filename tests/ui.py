@@ -4,7 +4,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=__import__('os').environ['CHROME'],args=['--no-sandbox','--disable-gpu'])
  for width in [390,320,430]:
   t=b.new_page(viewport={'width':width,'height':844},device_scale_factor=2 if width==390 else 1)
-  t.on("pageerror", lambda x: print(x))
+  t.on("pageerror", lambda x: print('ERROR',x))
   t.goto(pathlib.Path('assets/home.html').resolve().as_uri())
   def check(name):
    assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),name
@@ -19,8 +19,8 @@ with sync_playwright() as p:
   t.evaluate('exit()')
   for name in ['factory','setup','ip','fallback','credentials','firm']:t.evaluate("go('"+name+"')");check(name)
   t.close()
- t=b.new_page(viewport={'width':390,'height':820})
- t.on("pageerror",lambda x: print(x))
+ t=b.new_page(viewport={'width':390,'height':820},device_scale_factor=2)
+ t.on("pageerror",lambda x: print('ERROR',x))
  t.add_init_script("window.log=[];window.Voltra={send:x=>window.log.push(JSON.parse(x))}")
  t.set_default_timeout(1800)
  t.goto(pathlib.Path('assets/home.html').resolve().as_uri())
@@ -35,10 +35,66 @@ with sync_playwright() as p:
  t.evaluate("offline()")
  assert t.locator('.switch').first.is_disabled()
  t.evaluate("sample(d)")
- t.locator('.nav button').last.click();t.locator('.row').last.click();t.locator('.btn').last.click()
+ t.locator('.nav button').last.click();t.locator('.row').last.click();t.locator('.btn').first.click()
  assert t.evaluate('log[3].a')=='stock'
  t.evaluate("go('factory')");t.locator('#suffix').fill('1234567');t.locator('.btn').first.click()
  assert t.evaluate('log[4].factory')
- t.evaluate("go('credentials')");t.locator('#ssid').fill('test');t.locator('#pass').fill('test1234');t.locator('.btn').click()
+ t.evaluate("go('credentials')");t.locator('#ssid').fill('test');t.locator('#pass').fill('test1234');t.locator('.btn').last.click()
  assert t.evaluate("log[5].a")=='join' and not t.locator('#pass').input_value()
  print('Bridge messaging and responsive tests passed')
+ t.evaluate("init({devices:[],labels:{},light:false});sim();go('settings')")
+ t.evaluate("clearTimeout(timer);$('toast').textContent='';window.scrollTo(0,0)");t.screenshot(path='out/settings.png')
+ t.locator('.shortcuts button').first.click()
+ t.locator('.link').last.click()
+ t.select_option('#repeat','2')
+ t.locator('#day0').check()
+ t.locator('#day4').check()
+ t.locator('#at').fill('18:35')
+ t.select_option('#channel','2')
+ t.select_option('#onOff','1')
+ t.locator('article .btn').click()
+ t.locator('.btn').last.click()
+ assert t.evaluate("cfg.schedule_hex.slice(0,16)")=='78005b0482110201'
+ t.evaluate("clearTimeout(timer);$('toast').textContent='';window.scrollTo(0,0)");t.screenshot(path='out/schedules.png')
+ t.evaluate("tool('timers')")
+ assert t.locator('#tm2').is_disabled()
+ t.fill('#tm0','75');t.locator('.btn').last.click()
+ assert t.evaluate("cfg.timer_minutes[0]")==75
+ t.evaluate("clearTimeout(timer);$('toast').textContent='';window.scrollTo(0,0)");t.screenshot(path='out/timers.png')
+ t.evaluate("tool('protect')")
+ t.fill('#lim1','7.5');t.fill('#lim2','1300');t.locator('.btn').last.click()
+ assert t.evaluate('cfg.protection.current')==7500
+ t.evaluate("clearTimeout(timer);$('toast').textContent='';window.scrollTo(0,0)");t.screenshot(path='out/protect.png')
+ t.evaluate("tool('locks')")
+ t.locator('#l1').check();t.locator('.btn').last.click()
+ assert t.evaluate("cfg.button_lock")==2
+ for k in ['names','network','mqtt','logs','firm','locks','schedules','timers','protect']:
+  t.evaluate("tool('"+k+"')")
+  for w in [320,390,430]:
+   t.set_viewport_size({'width':w,'height':820})
+   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),k
+ t.evaluate("demo=false;tool('protect')")
+ assert t.evaluate('log.at(-1).a')=='config'
+ t.evaluate("loaded('protect',cfg,st)")
+ t.fill('#lim2','900');t.locator('.btn').last.click()
+ assert t.evaluate('log.at(-1).patch.protection.power')==900
+ assert t.evaluate('log.at(-1).base.protection.power')==1300
+ print('PASS configuration pages, schedule bytes, timer exclusion, protection, lock and commit payload')
+ t.evaluate("demo=true;tool('names')")
+ t.fill('#titleName','مشترك الصالة')
+ t.locator('.btn').last.click();assert t.evaluate('cfg.device')=='مشترك الصالة'
+ t.evaluate("tool('mqtt')")
+ t.fill('#host','192.168.1.55');t.locator('#mqon').check()
+ t.locator('.btn').last.click()
+ assert t.evaluate('cfg.enabled&&cfg.broker')=='192.168.1.55'
+ t.evaluate("tool('network');networks([{ssid_hex:'486f6d65',rssi:-30}])")
+ t.select_option('#aps','Home');assert t.input_value('#ssid')=='Home'
+ t.evaluate("tool('schedules')")
+ t.evaluate("flip(0);storeRules()")
+ assert t.evaluate("cfg.schedule_hex.slice(8,10)")=='02'
+ t.evaluate("removeRule(0);storeRules();tool('timers')")
+ assert not t.locator('#tm2').is_disabled()
+ assert t.evaluate("parseHex(packHex(-330,table)).zone")==-330
+ t.evaluate("tool('logs');note('event')")
+ assert 'event' in t.inner_text('#events')
+ print('PASS name changes, MQTT, network list, rule disable/delete, negative offset and event log')
