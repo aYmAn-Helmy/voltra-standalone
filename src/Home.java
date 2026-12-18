@@ -44,19 +44,103 @@ public class Home extends Activity {
    public void onPageFinished(WebView w,String url){home();}
   });
   surface.addJavascriptInterface(new Bridge(),"Voltra");
+  try{cm.registerNetworkCallback(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),wifiChanges,ui);}catch(RuntimeException ignored){}
   try{surface.loadDataWithBaseURL("https://voltra.invalid/",new String(read(getAssets().open("home.html"),500000),UTF_8),"text/html","UTF-8",null);}
   catch(Exception e){Toast.makeText(this,"تعذّر فتح الواجهة",Toast.LENGTH_LONG).show();finish();}
  }
  void js(String code){if(!isDestroyed())surface.evaluateJavascript(code,null);}
  String q(String s){return JSONObject.quote(s);}
  void say(String text){js("msg("+q(text)+")");}
+ String chosen=STANDALONE,exportVersion=STANDALONE;
+ final ExecutorService finders=Executors.newFixedThreadPool(12);
+ volatile int generation;
+ boolean ready;
+ Network searchingNetwork;
+ final Runnable refreshWifi=()->{if(active&&ready&&!busy&&screen==0&&direct==null)js("resumeFind()");};
+ final ConnectivityManager.NetworkCallback wifiChanges=new ConnectivityManager.NetworkCallback(){
+  public void onAvailable(Network n){
+   if(!n.equals(searchingNetwork)){ui.removeCallbacks(refreshWifi);ui.postDelayed(refreshWifi,1100);}
+  }
+  public void onLost(Network n){
+   if(n.equals(searchingNetwork)){stopSearch();searchingNetwork=null;ui.removeCallbacks(refreshWifi);ui.postDelayed(refreshWifi,600);}
+  }
+ };
+ void stopSearch(){
+  generation++;
+  if(finders instanceof ThreadPoolExecutor)((ThreadPoolExecutor)finders).getQueue().clear();
+ }
+ void remember(String ip,String id,String name){
+  String key=Discovery.key(id);
+  SharedPreferences.Editor edit=prefs.edit();
+  for(String k:prefs.getAll().keySet())if(k.startsWith("mac")){
+   String old=k.substring(3);
+   String existing=Discovery.key(prefs.getString(k,""));
+   if(!existing.equals(key)&&!ip.equals(old))continue;
+   for(int j=0;j<4;j++){
+    String prior="label"+old+"_"+j;
+    if(prefs.contains(prior))edit.putString("alias"+existing+"_"+j,prefs.getString(prior,"")).remove(prior);
+   }
+   if(!old.equals(ip))edit.remove(k).remove("name"+old);
+  }
+  edit.putString("mac"+ip,key).putString("name"+ip,name).apply();
+ }
+ JSONObject aliases(String ip,String mac)throws Exception{
+  JSONObject out=new JSONObject();
+  for(int i=0;i<4;i++){
+   String label=prefs.getString("alias"+Discovery.key(mac)+"_"+i,prefs.getString("label"+ip+"_"+i,null));
+   if(label!=null)out.put(ip+"_"+i,new JSONObject(label));
+  }
+  return out;
+ }
+ void discover(){
+  if(!active||busy||screen!=0||direct!=null)return;
+  stopSearch();ui.removeCallbacks(refreshWifi);final int run=generation;
+  try{
+   Network n=wifi();searchingNetwork=n;LinkProperties props=cm.getLinkProperties(n);
+   if(props==null)throw new IOException();
+   List<String> known=new ArrayList<>();
+   for(String k:prefs.getAll().keySet())if(k.startsWith("mac"))known.add(k.substring(3));
+   LinkAddress localAddr=null;
+   for(LinkAddress la:props.getLinkAddresses())if(la.getAddress() instanceof Inet4Address&&local(la.getAddress().getHostAddress())){localAddr=la;break;}
+   if(localAddr==null)throw new IOException();
+   List<String> ips=Discovery.candidates(localAddr.getAddress().getHostAddress(),localAddr.getPrefixLength(),known);
+   int total=ips.size();if(total==0)throw new IOException();
+   js("progress(0,"+total+","+(localAddr.getPrefixLength()<22)+")");
+   Set<String> seen=new HashSet<>();
+   int[] done={0};
+   for(String host:ips)finders.execute(()->{
+    if(run!=generation)return;
+    JSONObject match=null;
+    try{
+     match=Discovery.lookup(host,(address,endpoint)->{
+      if(run!=generation)throw new IOException();
+      return http(n,address,endpoint,null,"",true,true);
+     });
+    }catch(Exception ignored){}
+    final JSONObject hit=match;
+    ui.post(()->{
+     if(run!=generation||!active||screen!=0||busy)return;
+     if(hit!=null&&seen.add(hit.optString("mac"))){
+      String id=hit.optString("mac");remember(host,id,hit.optString("name"));
+      try{js("found("+hit+","+aliases(host,id)+")");}catch(Exception ignored){}
+     }
+     int count=++done[0];
+     if(count==total||count%12==0)js("progress("+count+","+total+")");
+    });
+   });
+  }catch(Exception e){js("progress(-1,0)");}
+ }
  void home(){
+  stopSearch();ready=true;
   release();screen=0;epoch++;selected="";latest=null;
   try{
    JSONArray devices=new JSONArray();JSONObject labels=new JSONObject();
    for(String key:new TreeSet<>(prefs.getAll().keySet())){
     if(key.startsWith("mac")){
-     String ip=key.substring(3);devices.put(new JSONObject().put("ip",ip).put("name",prefs.getString("name"+ip,"MTTL-W01")));
+     String ip=key.substring(3),id=Discovery.key(prefs.getString(key,""));
+     JSONObject stored=aliases(ip,id);
+     for(int j=0;j<4;j++)if(stored.has(ip+"_"+j))labels.put(ip+"_"+j,stored.get(ip+"_"+j));
+     devices.put(new JSONObject().put("mac",id).put("ip",ip).put("name",prefs.getString("name"+ip,"MTTL-W01")));
     }else if(key.startsWith("label"))labels.put(key.substring(5),new JSONObject(prefs.getString(key,"{}")));
    }
    js("init("+new JSONObject().put("devices",devices).put("labels",labels).put("light",prefs.getBoolean("light",false))+")");
@@ -73,23 +157,26 @@ public class Home extends Activity {
   String ip=request.optString("ip"),action=request.getString("a");
   int i=request.optInt("i",-1);
   switch(action){
+   case "discover":discover();return;
+   case "cancelSearch":stopSearch();return;
    case "home":home();return;
    case "quit":finish();return;
    case "theme":prefs.edit().putBoolean("light",request.optBoolean("light")).apply();return;
-   case "forget":
+   case "forget":stopSearch();
     if(!local(ip))return;
     confirm("نسيان المشترك؟",ip+" • سيتم حذفه من هذا الهاتف فقط.",()->{
      SharedPreferences.Editor e=prefs.edit().remove("mac"+ip).remove("name"+ip);
-     for(int j=0;j<4;j++)e.remove("label"+ip+"_"+j);e.apply();home();
+     for(int j=0;j<4;j++)e.remove("label"+ip+"_"+j).remove("alias"+Discovery.key(prefs.getString("mac"+ip,""))+"_"+j);e.apply();home();
     });return;
-   case "open":
+   case "open":stopSearch();
     if(!local(ip)){say("اكتب عنوان IP محليًا صحيحًا");return;}
     startTab=request.optString("tab","dash");release();open(ip);return;
    case "fallback":release();js("go('fallback')");return;
-   case "export":
-    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"comMTTL-W01_2.1.2.fwr"),40);return;
+   case "export":exportVersion=PREVIOUS.equals(request.optString("target"))?PREVIOUS:STANDALONE;
+    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"comMTTL-W01_"+exportVersion+".fwr"),40);return;
    case "tool":startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ttaengz/mttl-w01-matterbridge/tree/main/tools")));return;
    case "connect":
+    chosen=PREVIOUS.equals(request.optString("target"))?PREVIOUS:STANDALONE;
     String suffix=request.getString("suffix").replaceFirst("^TONLY_TAP_","");
     if((request.optBoolean("factory")||!suffix.isEmpty())&&!suffix.matches("[A-Za-z0-9]{7}")){say("اكتب آخر 7 حروف وأرقام من اسم الشبكة");return;}
     connect(suffix);return;
@@ -104,7 +191,7 @@ public class Home extends Activity {
    case "label":
     String name=request.getString("name"),icon=request.getString("icon");
     if(i>=0&&i<4&&name.length()<=32&&icon.matches("plug|tv|game|router|lamp|phone")){
-     prefs.edit().putString("label"+selected+"_"+i,new JSONObject().put("name",name).put("icon",icon).toString()).apply();
+     prefs.edit().putString("alias"+Discovery.key(prefs.getString("mac"+selected,""))+"_"+i,new JSONObject().put("name",name).put("icon",icon).toString()).apply();
      js("toast('تم حفظ التخصيص')");
     }break;
    case "config":config(request.getString("section"));break;
@@ -112,8 +199,11 @@ public class Home extends Activity {
    case "diagnostics":diagnostics();break;
    case "choose":pickerIP=selected;startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),41);break;
    case "changeWifi":confirm("تغيير شبكة المشترك؟","قد يتغير عنوان الجهاز وتنقطع الجلسة.",()->join(null,request.optString("ssid"),request.optString("pass")));break;
-   case "stock":if(ver.equals(STANDALONE))update(STOCK);break;
-   case "update":if(ver.matches("2[.]0[.][0-9]+|2[.]1[.][01]"))update(STANDALONE);break;
+   case "stock":if(ver.equals(STANDALONE)||ver.equals(PREVIOUS))update(STOCK);break;
+   case "update":
+    String target=request.optString("target","");
+    if(ver.matches("2[.]0[.][0-9]+|2[.]1[.][012]")&&(target.equals(STANDALONE)||target.equals(PREVIOUS))&&!target.equals(ver))update(target);
+    break;
   }
  }
  void dashboard(JSONObject d){screen=1;latest=d;js("showDevice("+q(selected)+","+q(ver)+","+d+","+q(startTab)+")");schedule();}
@@ -145,10 +235,13 @@ public class Home extends Activity {
   return http(n,ip,path,data,type,true);
  }
  JSONObject http(Network n,String ip,String path,byte[] data,String type,boolean keep)throws Exception{
+  return http(n,ip,path,data,type,keep,false);
+ }
+ JSONObject http(Network n,String ip,String path,byte[] data,String type,boolean keep,boolean lookup)throws Exception{
   if(!local(ip))throw new IOException("اكتب عنوان IPv4 محلي صحيح");
   String origin="http://"+ip;
   HttpURLConnection c=(HttpURLConnection)n.openConnection(new URL(origin+"/api/"+path),java.net.Proxy.NO_PROXY);
-  c.setConnectTimeout(4500);c.setReadTimeout(type.contains("fwr")?180000:6000);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
+  c.setConnectTimeout(lookup?750:4500);c.setReadTimeout(lookup?1500:type.contains("fwr")?180000:6000);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
   c.setRequestProperty("Connection","close");
   try{
    if(data!=null){
@@ -168,7 +261,7 @@ public class Home extends Activity {
   if(st.optInt("state")!=5)throw new IOException("المشترك خارج وضع الاتصال بالراوتر");
   if(!id.replace(":","").replace("-","").matches("[A-Fa-f0-9]{12}")||!st.has("uptime_ms"))throw new IOException("هوية غير معروفة");
   String saved=prefs.getString("mac"+ip,id);
-  if(!id.equals(saved))throw new IOException("الجهاز على العنوان ده اتغيّر. احذف العنوان المحفوظ وراجعه");
+  if(!Discovery.key(id).equals(Discovery.key(saved)))throw new IOException("الجهاز على العنوان ده اتغيّر. ارجع لمشتركاتي لإعادة البحث");
   return id;
  }
  JSONObject device(Network n,String ip)throws Exception{
@@ -178,7 +271,7 @@ public class Home extends Activity {
  void open(String ip){
   work("جارٍ التحقق من المشترك…",()->{
    Network n=wifi();String id=identify(n,ip);String v=get(n,ip,"version").getString("version");JSONObject d=device(n,ip);
-   return ()->{selected=ip;ver=v;prefs.edit().putString("last",ip).putString("mac"+ip,id).putString("name"+ip,d.optString("name","MTTL-W01")).apply();dashboard(d);};
+   return ()->{selected=ip;ver=v;remember(ip,id,d.optString("name","MTTL-W01"));dashboard(d);};
   });
  }
  void schedule(){
@@ -225,7 +318,7 @@ public class Home extends Activity {
      if(callback!=this||busy||direct!=null)return;direct=n;
      if(original){
       say("متصل بشبكة "+ssid+" • راجع الموديل على الملصق");
-      confirm("تثبيت 2.1.2 على "+ssid+"؟","أؤكد أن الموديل MTTL-W01 وأن المشترك على نظام المصنع. لا تفصل الكهرباء ولا تغلق التطبيق أثناء الكتابة. عدم توافق العتاد ممكن يتطلب إصلاحًا بأدوات خارجية.",()->install(n));
+      confirm("تثبيت "+chosen+" على "+ssid+"؟","أؤكد أن الموديل MTTL-W01 وأن المشترك على نظام المصنع. لا تفصل الكهرباء ولا تغلق التطبيق أثناء الكتابة. عدم توافق العتاد ممكن يتطلب إصلاحًا بأدوات خارجية.",()->install(n));
      }else verifySetup(n);
     }
     public void onUnavailable(){if(callback==this){callback=null;say("تعذّر الاتصال بـ "+ssid+" • تأكد من الاسم وتشغيل الواي فاي وخدمة الموقع.");}}
@@ -243,9 +336,9 @@ public class Home extends Activity {
   if(code==41&&status==RESULT_OK&&data!=null&&data.getData()!=null)uploadPicked(data.getData());
   if(code==40&&status==RESULT_OK&&data!=null&&data.getData()!=null){
    work("جارٍ حفظ الملف…",()->{
-    byte[] bytes=file(STANDALONE);
+    byte[] bytes=file(exportVersion);
     try(OutputStream stream=getContentResolver().openOutputStream(data.getData(),"wt")){if(stream==null)throw new IOException("تعذّر فتح الملف");stream.write(bytes);}
-    return ()->say("تم حفظ ملف النسخة المستقلة 2.1.2");
+    return ()->say("تم حفظ ملف النسخة المستقلة "+exportVersion);
    });
   }
  }
@@ -254,7 +347,7 @@ public class Home extends Activity {
  }
  void install(Network n){
   work("فحص الملف والاتصال المحلي…",()->{
-   byte[] data=file(STANDALONE);InetAddress target=InetAddress.getByName("192.168.1.1");
+   byte[] data=file(chosen);InetAddress target=InetAddress.getByName("192.168.1.1");
    try(ServerSocket listener=new ServerSocket();Socket command=n.getSocketFactory().createSocket();DatagramSocket route=new DatagramSocket()){
     n.bindSocket(route);route.connect(target,30300);InetAddress ip=route.getLocalAddress();
     if(!ip.getHostAddress().startsWith("192.168.1."))throw new IOException("شبكة الإعداد غير متوافقة");
@@ -282,12 +375,13 @@ public class Home extends Activity {
       String body="ssid="+URLEncoder.encode(a,"UTF-8")+"&password="+URLEncoder.encode(b,"UTF-8");
       Network network=n==null?wifi():n;String host=n==null?selected:SETUP;if(n==null)identify(network,host);
       if(!http(network,host,"wifi",body.getBytes(UTF_8),"application/x-www-form-urlencoded").optBoolean("accepted"))throw new IOException("لم يتم تأكيد استلام البيانات");
-      return ()->{home();say("استلم المشترك البيانات. اتصل بشبكة المنزل وأدخل عنوان المشترك من قائمة الأجهزة في الراوتر.");};
+      return ()->{home();say("استلم المشترك البيانات. اتصل بشبكة المنزل وسيبحث التطبيق عن المشترك تلقائيًا.");};
      });
  }
  void update(String target){
   boolean stock=target.equals(STOCK);
-  confirm("تثبيت "+target+" على "+selected+"؟",(stock?"هتفقد التحكم المحلي والتطبيق هيحتاج التثبيت الأول من جديد. ":"")+"افصل الأحمال أولًا، واترك المشترك موصولًا بالكهرباء والتطبيق مفتوحًا حتى انتهاء العملية.",()->work("جارٍ إرسال النسخة. لا تفصل الكهرباء…",()->{
+  String warning=ver.equals(STANDALONE)&&target.equals(PREVIOUS)?"هترجع لإصدار أقدم. دوّن إعداداتك وقراءات الطاقة قبل المتابعة. ":ver.startsWith("2.0.")?"الانتقال من 2.0 يفقد الإعدادات والعدادات ويتطلب إعادة الربط. ":"";
+  confirm("تثبيت "+target+" على "+selected+"؟",warning+(stock?"هتفقد التحكم المحلي والتطبيق هيحتاج التثبيت الأول من جديد. ":"")+"افصل الأحمال أولًا، واترك المشترك موصولًا بالكهرباء والتطبيق مفتوحًا حتى انتهاء العملية.",()->work("جارٍ إرسال النسخة. لا تفصل الكهرباء…",()->{
    Network n=wifi();String ip=selected;String id=identify(n,ip);JSONObject s=get(n,ip,"firmware/status");
    if(!s.optBoolean("ota_ready")||!ver.equals(s.optString("version")))throw new IOException("المشترك غير جاهز أو الإصدار تغيّر");
    JSONObject r=http(n,ip,"firmware/upload",file(target),"application/x-mttl-fwr");
@@ -296,7 +390,7 @@ public class Home extends Activity {
    for(int i=0;i<16;i++){
     Thread.sleep(4000);try{if(target.equals(get(n,ip,"version").optString("version"))&&id.equals(identify(n,ip)))return ()->{ver=target;firmware();say("تم تأكيد الإصدار "+target);};}catch(Exception ignored){}
    }
-   return ()->{home();say("الجهاز أكد الكتابة. راجع عنوانه بعد إعادة التشغيل للتحقق من الإصدار.");};
+   return ()->{home();say("الجهاز أكد الكتابة. انتظر إعادة التشغيل وافتح المشترك من نتائج البحث للتحقق من الإصدار.");};
   }));
  }
  void config(String section){
@@ -387,7 +481,7 @@ public class Home extends Activity {
   });
  }
  public void onBackPressed(){if(busy)return;js("back()");}
- protected void onResume(){super.onResume();active=true;if(screen==1)schedule();}
- protected void onPause(){active=false;epoch++;super.onPause();}
- protected void onDestroy(){epoch++;release();container.removeView(surface);surface.destroy();pool.shutdown();super.onDestroy();}
+ protected void onResume(){super.onResume();active=true;if(screen==1)schedule();else if(ready&&screen==0)js("resumeFind()");}
+ protected void onPause(){active=false;epoch++;stopSearch();super.onPause();}
+ protected void onDestroy(){epoch++;stopSearch();ui.removeCallbacks(refreshWifi);try{cm.unregisterNetworkCallback(wifiChanges);}catch(RuntimeException ignored){}finders.shutdownNow();release();container.removeView(surface);surface.destroy();pool.shutdown();super.onDestroy();}
 }

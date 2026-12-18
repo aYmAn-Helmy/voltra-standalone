@@ -25,6 +25,13 @@ with sync_playwright() as p:
  t.set_default_timeout(1800)
  t.goto(pathlib.Path('assets/home.html').resolve().as_uri())
  t.evaluate("init({devices:[{name:'غرفة المعيشة',ip:'192.168.0.5'}],labels:{},light:false})")
+ assert t.evaluate("log[0].a")=="discover"
+ t.evaluate("progress(0,253);found({name:'غرفة المعيشة',mac:'AABBCCDDEE01',version:'2.1.2',ip:'192.168.0.5',running:3,watts:142500},{});found({name:'المكتب',mac:'AABBCCDDEE02',version:'2.1.1',ip:'192.168.0.90',running:1,watts:4200},{});progress(253,253)")
+ assert t.evaluate('list.length')==2
+ t.screenshot(path='out/discovery.png')
+ t.evaluate("beginFind();found({name:'غرفة المعيشة',mac:'AABBCCDDEE01',version:'2.1.2',ip:'192.168.0.24',running:3,watts:142500},{'192.168.0.24_0':{name:'TV',icon:'tv'}});progress(253,253)")
+ assert t.evaluate("list.length===2&&list[0].ip==='192.168.0.24'&&custom['192.168.0.24_0'].icon==='tv'")
+ t.evaluate('log.length=0')
  t.locator('.btn').first.click()
  assert t.evaluate("log[0].a")=='open'
  t.evaluate("sim();showDevice('192.168.0.5','2.1.2',d,'dash')")
@@ -35,10 +42,10 @@ with sync_playwright() as p:
  t.evaluate("offline()")
  assert t.locator('.switch').first.is_disabled()
  t.evaluate("sample(d)")
- t.locator('.nav button').last.click();t.locator('.row').last.click();t.locator('.btn').first.click()
+ t.locator('.nav button').last.click();t.locator('.row').last.click();t.locator('.btn.red').click()
  assert t.evaluate('log[3].a')=='stock'
- t.evaluate("go('factory')");t.locator('#suffix').fill('1234567');t.locator('.btn').first.click()
- assert t.evaluate('log[4].factory')
+ t.evaluate("go('factory')");t.select_option('#firstVersion','2.1.1');t.locator('#suffix').fill('1234567');t.locator('.btn').first.click()
+ assert t.evaluate('log[4].factory') and t.evaluate('log[4].target')=='2.1.1'
  t.evaluate("go('credentials')");t.locator('#ssid').fill('test');t.locator('#pass').fill('test1234');t.locator('.btn').last.click()
  assert t.evaluate("log[5].a")=='join' and not t.locator('#pass').input_value()
  print('Bridge messaging and responsive tests passed')
@@ -98,3 +105,18 @@ with sync_playwright() as p:
  t.evaluate("tool('logs');note('event')")
  assert 'event' in t.inner_text('#events')
  print('PASS name changes, MQTT, network list, rule disable/delete, negative offset and event log')
+
+ t.evaluate("demo=false;ver='2.1.2';go('firm')")
+ t.evaluate("clearTimeout(timer);$('toast').textContent='';window.scrollTo(0,0)")
+ t.set_viewport_size({'width':390,'height':820})
+ t.screenshot(path='out/versions.png')
+ t.locator('.btn').first.click()
+ assert t.evaluate('log.at(-1)')==dict(a='update',target='2.1.1')
+ t.evaluate("ver='2.1.1';go('firm')")
+ t.locator('.btn').first.click()
+ assert t.evaluate('log.at(-1)')==dict(a='update',target='2.1.2')
+ t.evaluate("go('fallback')")
+ t.select_option('#exportVersion','2.1.1')
+ t.locator('.btn').first.click()
+ assert t.evaluate('log.at(-1)')==dict(a='export',target='2.1.1')
+ print('PASS discovery, changed address, multiple strips, 2.1.1 first install, export, switch in both directions')

@@ -6,7 +6,7 @@ import java.util.*;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 
 final class Wire {
- static final String STANDALONE="2.1.2", STOCK="1.0.66";
+ static final String STANDALONE="2.1.2", PREVIOUS="2.1.1", STOCK="1.0.66";
  static byte[] read(InputStream in,int limit) throws IOException {
   try(InputStream stream=in;ByteArrayOutputStream buf=new ByteArrayOutputStream()){
    byte[] b=new byte[4096]; int n;
@@ -19,6 +19,7 @@ final class Wire {
   StringBuilder digest=new StringBuilder();
   for(byte v:MessageDigest.getInstance("SHA-256").digest(b))digest.append(String.format(Locale.US,"%02x",v&255));
   String hash=STANDALONE.equals(version)?"402fa8307a42207707d75185e672f4314a740bb1a8be4abb44483f6bce60d9cd":
+   PREVIOUS.equals(version)?"362f92df30f16fadcfd012ba20557ce58466f08706e99bca6cf6e1f67ae1ce9f":
    STOCK.equals(version)?"d780b578af69d52f3a05191a8e7d91a20e05085a912722327481cd5663682c04":"";
   if(!hash.equals(digest.toString()))throw new IOException("الملف غير مطابق للإصدار الموثوق");
   return b;

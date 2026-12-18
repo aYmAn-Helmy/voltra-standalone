@@ -52,13 +52,13 @@ const send=(a,v={})=>{if(!busy&&window.Voltra)Voltra.send(JSON.stringify({a,...v
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
 function msg(t,error=false){error=error||/لم يتم|تعذّر|انقطع|غير صحيح/.test(t);let m=$('msg');if(!m)return;m.textContent=t;m.className=error?'error':'';if(t)window.scrollTo(0,0)}
 function lock(b){busy=b;$('busy').style.display=b?'block':'none'}
-function init(data){list=data.devices;light=data.light;custom=data.labels;document.body.classList.toggle('light',light);ip='';d=null;hist=[];demo=false;online=false;go('home')}
-function showDevice(addr,v,data,tab){demo=false;ip=addr;ver=v;hist=[];d=data;resetTools();page=tab==='energy'?'energy':'dash';sample(data);window.scrollTo(0,0)}
+function init(data){stopFind();list=data.devices;light=data.light;custom=data.labels;document.body.classList.toggle('light',light);ip='';d=null;hist=[];demo=false;online=false;go('home')}
+function showDevice(addr,v,data,tab){stopFind();demo=false;ip=addr;ver=v;hist=[];d=data;resetTools();page=tab==='energy'?'energy':'dash';sample(data);window.scrollTo(0,0)}
 function sample(data){tracking(data);d=data;online=true;last=Date.now();if(Number.isFinite(d.power_mw)){hist.push({x:last,y:d.power_mw/1000});if(hist.length>120)hist.shift()}if(['dash','energy'].includes(page))paint()}
 function offline(){if(online)note('انقطع الاتصال');online=false;if(['dash','energy','settings'].includes(page))paint();$('sheet').innerHTML=''}
 function sim(){demo=online=true;ip='';ver='2.1.2';d={name:'غرفة المعيشة',power_mw:186400,voltage_dv:2286,current_ma:820,meter_wh:42670,hardware_ready:true,channels:['الشاشة','بلايستيشن','الإضاءة','الراوتر'].map((name,i)=>({name,on:i!=2,power_mw:[72100,104500,0,9800][i],temp_dc:[325,342,275,305][i],current_ma:[320,457,0,43][i],meter_wh:[15280,17820,1850,7720][i]}))};resetTools();last=Date.now();hist=[42,48,47,45,76,79,76,80,79,141,149,135,140,157,159,182,186.4].map((y,i)=>({x:last-(16-i)*6000,y}));go('dash')}
 function exit(){closeSheet();if(demo){demo=false;d=null;ip='';hist=[];go('home')}else send('home')}
-function go(p){closeSheet();page=p;paint();window.scrollTo(0,0)}
+function go(p){stopFind();closeSheet();page=p;paint();window.scrollTo(0,0);if(p==='home')beginFind()}
 function back(){if(busy)return;if($('sheet').innerHTML)return closeSheet();if(page==='home')send('quit');else if(['settings','energy'].includes(page))go(d?'dash':'home');else if(modules[page])go('settings');else if(page==='ip')go(list.length?'add':'home');else exit()}
 const row=(k,t,s,a,c='')=>'<button class="row '+c+'" onclick="'+a+'"><span class="ic">'+icon(k)+'</span><div><b>'+esc(t)+'</b><small>'+s+'</small></div>'+icon('left',17)+'</button>';
 const btn=(s,a,c='')=>'<button class="btn '+c+'" onclick="'+a+'">'+s+'</button>';
@@ -68,32 +68,33 @@ const kv=(a,b)=>'<div class="kv"><span>'+a+'</span><b>'+b+'</b></div>';
 const ico=(k,a,t,c='')=>'<button aria-label="'+t+'" class="ic '+c+'" onclick="'+a+'">'+icon(k)+'</button>';
 function theme(){light=!light;document.body.classList.toggle('light',light);send('theme',{light});paint()}
 function nav(){return '<nav class="nav">'+[['home','home','مشتركاتي'],['dash','plug','التحكم'],['energy','chart','الطاقة'],['settings','settings','الإعدادات']].map(([p,k,t])=>'<button class="'+(page===p?'on':'')+'" onclick="jump(\''+p+'\')"><i>'+icon(k)+'</i>'+t+'</button>').join('')+'</nav>'}
-function jump(p){if(page===p)return;if(p==='home')exit();else if(!d&&p!=='settings'){if(list.length===1)send('open',{ip:list[0].ip,tab:p});else{go('home');toast(list.length?'اختر مشتركًا من القائمة':'أضف مشتركًا أو جرّب وضع المعاينة')}}else go(p)}
+function jump(p){if(page===p)return;if(p==='home')exit();else if(!d&&p!=='settings'){if(list.length===1){stopFind();send('open',{ip:list[0].ip,tab:p})}else{go('home');toast(list.length?'اختر مشتركًا من القائمة':'أضف مشتركًا أو جرّب وضع المعاينة')}}else go(p)}
 function paint(){
  const addButton=page==='home'&&list.length>0;
  let main=['home','dash','energy','settings'].includes(page);
  let body='<header>'+(main?'<div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#7af2c1"/><path fill="#0e2824" d="M18 4 6 18h8l-1 10 13-15h-9Z"/></svg>Voltra <span>Home</span></div>':ico('back','back()','رجوع'))+(main?ico(addButton?'plus':light?'moon':'sun',addButton?"go('add')":'theme()',addButton?'إضافة':'المظهر',addButton?'mint':''):'<small>MTTL-W01</small>')+'</header>';
  if(demo)body+='<div class="flex demo">معاينة ببيانات تجريبية<button onclick="exit()">إنهاء ×</button></div>';
  body+='<div id="msg" role="status"></div>';
+ if(page==='home')body+='<div id="search">'+searchBar()+'</div>';
  if(page==='home'&&list.length){
-  body+='<div class="flex"><h1>مشتركاتي</h1><span class="tag">'+list.length+' محفوظ</span></div>'+list.map((x,i)=>'<div class="box"><div class="flex"><span class="ic tone">'+icon('plug')+'</span><h2 style="flex:1;overflow-wrap:anywhere">'+esc(x.name)+'</h2>'+ico('trash','forget('+i+')','نسيان')+'</div><small>'+bi(x.ip)+'</small>'+btn('فتح لوحة التحكم','openAt('+i+')')+'</div>').join('')+'<div class="center">'+link('جرّب لوحة التحكم بدون جهاز','sim()')+'</div>';
+  body+='<div class="flex"><h1>مشتركاتي</h1><span class="tag">'+list.length+' محفوظ</span></div>'+list.map(card).join('')+'<div class="center">'+link('جرّب لوحة التحكم بدون جهاز','sim()')+'</div>';
  }else if(page==='home'||page==='add'){
   body+='<section class="hero welcome">'+strip()+'<h1>أضف مشتركك</h1><small>اختار حالة المشترك عشان نبدأ الإعداد</small></section>'+
-  row('wifi','متصل بشبكة المنزل','إضافة سريعة باستخدام عنوان IP',"go('ip')")+
+  row('wifi','إضافة يدوية','استخدم عنوان IP فقط إذا تعذّر الاكتشاف',"go('ip')")+
   row('router','ربط المشترك بالواي فاي','النسخة المستقلة مثبّتة بالفعل',"go('setup')",'blue')+
-  row('chip','على نظام المصنع','تثبيت النسخة المستقلة 2.1.2',"go('factory')",'blue')+
+  row('chip','على نظام المصنع','اختيار النسخة المستقلة 2.1.1 أو 2.1.2',"go('factory')",'blue')+
   '<div class="center">'+link('جرّب لوحة التحكم بدون جهاز','sim()')+'</div>';
  }else if(page==='dash')body+=dashboard()+btn(icon('settings')+' إدارة المشترك',"go('settings')",'alt');
  else if(page==='energy')body+=energy();
  else if(page==='settings'){
   body+='<h1>الإعدادات</h1>'+row(light?'moon':'sun',light?'الوضع الداكن':'الوضع الفاتح','تغيير مظهر التطبيق','theme()');
   if(d)body+='<div class="box">'+kv('المشترك',esc(d.name))+kv('العنوان',demo?'تجريبي':bi(ip))+kv('الفيرموير',bi(ver))+'</div>'+tools();
-  body+='<p>التحكم محلي وغير مشفّر. استخدم شبكة موثوقة فقط.</p><small class="center">Voltra Home · 1.2.0</small>';
+  body+='<p>التحكم محلي وغير مشفّر. استخدم شبكة موثوقة فقط.</p><small class="center">Voltra Home · 1.3.0</small>';
  }else if(modules[page]&&page!=='firm')body+=manager();else body+=wizard();
  $('app').innerHTML=body+(main?nav():'');
 }
-function openAt(i){send('open',{ip:list[i].ip})}
-function forget(i){send('forget',{ip:list[i].ip})}
+function openAt(i){stopFind();paint();send('open',{ip:list[i].ip})}
+function forget(i){stopFind();paint();send('forget',{ip:list[i].ip})}
 function meta(i){let m=demo?null:custom[ip+'_'+i];return m||{name:d.channels[i].name||'مخرج '+(i+1),icon:demo?['tv','game','lamp','router'][i]:'plug'}}
 function status(){return online?'<span class="tag">متصل</span>':'<span class="tag off">غير متصل</span>'}
 function dashboard(){
@@ -124,11 +125,11 @@ function energy(){
 function wizard(){
  const steps=(t,items,content)=>'<h1>'+t+'</h1><section class="box"><ol class="steps">'+items.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+content+'</section>';
  if(page==='ip')return steps('الاتصال بالمشترك',['اتصل بنفس شبكة المشترك.','اكتب عنوان المشترك من قائمة الأجهزة في الراوتر.'],'<label>عنوان IP<input id="addr" dir="ltr" inputmode="decimal" placeholder="192.168.1.50"></label>'+btn('تحقّق واتصل',"send('open',{ip:$('addr').value.trim()})"));
- if(page==='factory')return steps('التثبيت الأول',['تأكد من الموديل MTTL-W01. افصل الأجهزة من المخارج واترك المشترك متصلًا بالكهرباء.','اضغط الزر الرئيسي لمدة 10 ثوانٍ حتى تظهر شبكة '+bi('TONLY_TAP_XXXXXXX')+'.','أدخل آخر 7 حروف وأرقام من اسم الشبكة ووافق على طلب الاتصال.'],'<label>رمز الشبكة<input dir="ltr" id="suffix" autocapitalize="off" autocomplete="off" placeholder="XXXXXXX"></label>'+btn('اتصال لتثبيت 2.1.2',"send('connect',{factory:true,suffix:$('suffix').value.trim()})"))+'<p>لا تفصل الكهرباء أثناء التثبيت. إذا تعذّر فتح منفذ 80 على الهاتف، استخدم بديل الكمبيوتر.</p>'+row('tv','التثبيت بالكمبيوتر','Windows أو macOS',"send('fallback')",'blue');
- if(page==='fallback')return steps('التثبيت بالكمبيوتر',['احفظ الملف وانقله للكمبيوتر. نزّل أداة OTA قبل تغيير الشبكة.','اتصل من الكمبيوتر بشبكة '+bi('TONLY_TAP_XXXXXXX')+' بكلمة السر '+bi('LGU_XXXXXXX')+' باستخدام نفس رمز الشبكة.','اختر ملف 2.1.2 في الأداة وانتظر ثبات اللمبة. ارجع للتطبيق لربط الشبكة.'],btn('حفظ ملف 2.1.2',"send('export')")+btn('صفحة أداة الكمبيوتر',"send('tool')",'alt'))+btn('ربط المشترك',"go('setup')");
+ if(page==='factory')return steps('التثبيت الأول',['تأكد من الموديل MTTL-W01. افصل الأجهزة من المخارج واترك المشترك متصلًا بالكهرباء.','اضغط الزر الرئيسي لمدة 10 ثوانٍ حتى تظهر شبكة '+bi('TONLY_TAP_XXXXXXX')+'.','أدخل آخر 7 حروف وأرقام من اسم الشبكة ووافق على طلب الاتصال.'],versionSelector('firstVersion')+'<label>رمز الشبكة<input dir="ltr" id="suffix" autocapitalize="off" autocomplete="off" placeholder="XXXXXXX"></label>'+btn('الاتصال ومراجعة التثبيت',"send('connect',{factory:true,target:$('firstVersion').value,suffix:$('suffix').value.trim()})"))+'<p>لا تفصل الكهرباء أثناء التثبيت. إذا تعذّر فتح منفذ 80 على الهاتف، استخدم بديل الكمبيوتر.</p>'+row('tv','التثبيت بالكمبيوتر','Windows أو macOS',"send('fallback')",'blue');
+ if(page==='fallback')return steps('التثبيت بالكمبيوتر',['احفظ الملف وانقله للكمبيوتر. نزّل أداة OTA قبل تغيير الشبكة.','اتصل من الكمبيوتر بشبكة '+bi('TONLY_TAP_XXXXXXX')+' بكلمة السر '+bi('LGU_XXXXXXX')+' باستخدام نفس رمز الشبكة.','اختر الملف المحفوظ في الأداة وانتظر ثبات اللمبة. ارجع للتطبيق لربط الشبكة.'],versionSelector('exportVersion')+btn('حفظ الإصدار المحدد',"send('export',{target:$('exportVersion').value})")+btn('صفحة أداة الكمبيوتر',"send('tool')",'alt'))+btn('ربط المشترك',"go('setup')");
  if(page==='setup')return steps('ربط المشترك',['انتظر ظهور شبكة '+bi('MTTL-W01-SETUP')+'.','وافق على طلب Android للاتصال ثم راجع الإصدار.'],btn('الاتصال والتحقق من الإصدار',"send('connect',{suffix:''})"))+'<p>لو المشترك متصل بالراوتر، أضفه بعنوانه. الضغط المطوّل على زر النسخة المستقلة قد يصفّر عدادات الطاقة.</p>';
  if(page==='credentials')return '<h1>شبكة المنزل</h1><div class="box"><p>'+esc(setupInfo)+'</p><h2>Wi-Fi 2.4 GHz · WPA2</h2>'+btn('البحث عن الشبكات',"send('scan')",'alt')+'<div id="networks"></div><label>اسم الشبكة<input id="ssid" autocomplete="off" dir="auto"></label><label>كلمة السر<input id="pass" type="password" autocomplete="off" dir="ltr"></label><p>شبكة الإعداد مفتوحة. استخدم مكانًا موثوقًا. التطبيق لا يحفظ كلمة السر.</p>'+btn('إرسال بيانات الشبكة',"send('join',{ssid:$('ssid').value,pass:$('pass').value});$('pass').value=''")+'</div>';
- if(page==='firm')return '<h1>إدارة الفيرموير</h1><div class="box">'+kv('الإصدار المثبّت',bi(ver))+kv('الإصدار المضمّن',bi('2.1.2'))+'<p>احفظ إعداداتك قبل التحديث. الانتقال من 2.0 قد يمسح الإعدادات والعدادات. لا تفصل الكهرباء أثناء الكتابة.</p>'+(ver==='2.1.2'?btn('استعادة نظام المصنع 1.0.66',"if(!demo)send('stock');else toast('غير متاح في المعاينة')",'red'):/^2[.](0[.]\d+|1[.][01])$/.test(ver)?btn('تحديث إلى 2.1.2',"if(!demo)send('update');else toast('غير متاح في المعاينة')"):'<p>هذا الإصدار غير مدعوم للتحديث.</p>')+'</div>'+btn('اختيار ملف FWR من الهاتف',"if(!demo)send('choose');else toast('غير متاح في المعاينة')",'alt')+'<p>اختر ملفًا موثوقًا ومتوافقًا مع الموديل فقط. لا تفصل الكهرباء أثناء التحديث.</p>';
+ if(page==='firm')return firmwarePage();
  return ''
 }
 let cfg=null,st={},stamp=0,table=[],events=[],diag={},follow=true;
@@ -282,6 +283,59 @@ function logs(){
 }
 function manager(){
  return '<h1>'+modules[page][1]+'</h1>'+(demo?'<small>وضع المعاينة • لا يتم إرسال أي إعدادات</small>':'')+({schedules,timers,protect:protection,locks,names,mqtt,logs,network})[page]()
+}
+
+let searching=false,done=0,total=0,limited=false,failed=false,retry=0,attempt=0;
+function stopFind(){
+ clearTimeout(retry);
+ if(searching)send('cancelSearch');
+ searching=false
+}
+function resumeFind(){if(page==='home'&&!demo&&!busy)beginFind()}
+function beginFind(again=false){
+ if(!window.Voltra||busy||demo||page!=='home')return;
+ clearTimeout(retry);if(!again)attempt=0;
+ failed=limited=false;searching=true;done=total=0;
+ list.forEach(x=>x.live=false);paint();send('discover')
+}
+function searchBar(){
+ let count=list.filter(x=>x.live).length;
+ let caption=failed?'اتصل بشبكة Wi-Fi منزلية':searching?'جارٍ البحث عن المشتركات…':count?'أجهزة متصلة • '+count:'لم يظهر مشترك متصل';
+ return '<section class="box lookup"><div class="flex"><span class="ic tone">'+icon('wifi')+'</span><div style="flex:1"><b>'+caption+'</b><small>'+(searching?(total?Math.round(done*100/total)+'% · ':'')+'على شبكة الواي فاي الحالية':failed?'سنعيد المحاولة عند الاتصال':count?'اضغط على المشترك للتحكم فيه':'تأكد أن المشترك على نفس الشبكة')+'</small></div>'+ico(searching?'x':'refresh',searching?'stopFind();paint()':'beginFind()',searching?'إيقاف البحث':'إعادة البحث')+'</div>'+(searching?'<div class="bar" style="margin:12px 0 0"><div style="width:'+Math.round(done*100/(total||1))+'%"></div></div>':'')+(limited?'<small>شبكة كبيرة • البحث في أقرب 1024 عنوانًا والعناوين المحفوظة.</small>':'')+'</section>'
+}
+function progress(n,max,cap){
+ if(!searching||page!=='home'||demo)return;
+ done=n;total=max;if(cap!==undefined)limited=cap;
+ if(n<0||n===max){
+  failed=n<0;searching=false;
+  if(!list.some(x=>x.live)&&attempt<2){attempt++;retry=setTimeout(()=>beginFind(true),6000)}
+ }
+ if($('search'))$('search').innerHTML=searchBar()
+}
+function found(x,aliases){
+ if(!searching||page!=='home'||demo)return;
+ let section=$('msg').textContent;
+ const previous=list.filter(o=>o.mac===x.mac||o.ip===x.ip);
+ previous.forEach(o=>{for(let j=0;j<4;j++)delete custom[o.ip+'_'+j]});
+ Object.assign(custom,aliases);list=list.filter(o=>!previous.includes(o));
+ x.live=true;list.push(x);list.sort((a,b)=>Number(!!b.live)-Number(!!a.live)||a.ip.localeCompare(b.ip));
+ paint();$('msg').textContent=section
+}
+function card(x,i){
+ return '<div class="box"><div class="flex"><span class="ic tone">'+icon('plug')+'</span><h2 style="flex:1;overflow-wrap:anywhere">'+esc(x.name)+'</h2>'+(x.live?'<span class="tag">متصل</span>':'<small>محفوظ</small>')+'</div><div class="flex" style="margin-top:8px"><small>'+bi(x.ip)+(x.live?' · '+bi('v'+x.version):'')+'</small>'+ico('trash','forget('+i+')','نسيان')+'</div>'+(x.live?'<div class="flex"><small>'+x.running+' من 4 تعمل</small><b>'+val(x,'watts',1000,'W')+'</b></div>':'')+btn(x.live?'فتح لوحة التحكم':'محاولة الاتصال','openAt('+i+')',x.live?'':'alt')+'</div>'
+}
+function versionSelector(id,selected='2.1.2'){
+ return choice(id,'نسخة الفيرموير',[['2.1.2','2.1.2'],['2.1.1','2.1.1']],selected,'dir="ltr"')+'<p>النسختان مضمّنتان في التطبيق. إصدار 2.1.2 يضيف فلترة القراءات غير المعتادة لعدّاد الطاقة.</p>'
+}
+function firmwarePage(){
+ let supported=/^2[.](0[.]\d+|1[.][012])$/.test(ver);
+ return '<h1>إدارة الفيرموير</h1>'+box(kv('الإصدار المثبّت',bi(ver))+(supported?versionSelector('target',ver==='2.1.2'?'2.1.1':'2.1.2')+btn('تثبيت الإصدار المحدد','applyVersion()'):'<p>الإصدار الحالي خارج نطاق التحديث المدمج.</p>')+'<p style="margin-top:12px">دوّن الإعدادات والعدادات قبل التغيير. الانتقال من 2.0 يحتاج إعداد الشبكة من جديد. لا تفصل الكهرباء أثناء الكتابة.</p>')+btn('اختيار ملف FWR من الهاتف',"if(!demo)send('choose');else toast('غير متاح في المعاينة')",'alt')+(['2.1.1','2.1.2'].includes(ver)?btn('استعادة نظام المصنع 1.0.66',"if(!demo)send('stock');else toast('غير متاح في المعاينة')",'red'):'')
+}
+function applyVersion(){
+ if(demo)return toast('المعاينة لا ترسل تحديثات');
+ const target=$('target').value;
+ if(target===ver)return toast('هذا الإصدار مثبّت بالفعل');
+ send('update',{target})
 }
 
 if(!window.Voltra)init({devices:[],labels:{},light:false});
